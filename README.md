@@ -2,8 +2,15 @@
 
 Plan real-life meetups with friends anywhere in Canada: anyone signed in with their email can start a meetup, suggest times and places, vote on them, see the weather for each time, RSVP and comment. No profiles, just emails.
 
-- `web/index.html`: the whole frontend, one static page (hosted on Webly). Weather and city search come from [Open-Meteo](https://open-meteo.com) straight from the browser.
+- `web/index.html`: the whole frontend, one static page, live at https://irl.webly.site (Webly). Weather and city search come from [Open-Meteo](https://open-meteo.com) straight from the browser.
 - `api/`: Bun + SQLite API (hosted on Hetzner through Tugport at `irl-api.borodutch.com`, behind Cloudflare). Sign-in is a 6-digit code mailed through Mailgun.
+
+## Deploys
+
+Pushing to `main` deploys whatever changed:
+
+- `web/**`: `.forgejo/workflows/web.yml` uploads `web/` to the Webly site and publishes it (repo secret `WEBLY_API_KEY`, a key scoped to that one site).
+- `api/**`: Tugport rebuilds and restarts the `irl.api` service on its own (Forgejo push hook); `.forgejo/workflows/api.yml` runs the tests.
 
 ## Run locally
 
