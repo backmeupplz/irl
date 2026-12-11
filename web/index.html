@@ -229,7 +229,7 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 
 .loading { height: 2px; margin-top: -2px; background: linear-gradient(90deg, var(--signal) 40%, transparent 40%) 0 0 / 250% 100%; animation: load 1s cubic-bezier(.4, 0, .2, 1) infinite; }
 @keyframes load { from { background-position: 100% 0 } to { background-position: -150% 0 } }
-.toast { position: fixed; left: 20px; right: 20px; bottom: 20px; margin: 0 auto; max-width: 460px; background: var(--ink); color: var(--paper); padding: 14px 16px; border-left: 6px solid var(--signal); border-radius: var(--r); font-weight: 550; z-index: 9; }
+.toast { position: fixed; left: 20px; right: 20px; bottom: 76px; /* clears Webly's badge */ margin: 0 auto; max-width: 460px; background: var(--ink); color: var(--paper); padding: 14px 16px; border-left: 6px solid var(--signal); border-radius: var(--r); font-weight: 550; z-index: 9; }
 .toast:empty { display: none; }
 .foot { margin-top: 80px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--soft); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .danger { margin-top: 48px; font-size: 14px; }
