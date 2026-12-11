@@ -1,0 +1,1 @@
+{ "name": "irl-api", "private": true, "type": "module", "scripts": { "start": "bun server.ts", "test": "bun test" } }
