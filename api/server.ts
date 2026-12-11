@@ -2,7 +2,7 @@
 import { Database } from 'bun:sqlite'
 
 const env = process.env
-const ORIGINS = (env.ORIGINS ?? 'https://irl.borodutch.com,http://localhost:8000').split(',')
+const ORIGINS = (env.ORIGINS ?? 'https://irl.webly.site,http://localhost:8000').split(',')
 const DAY = 86_400_000
 
 export const db = new Database(`${env.DATA_DIR ?? '.'}/irl.db`, { create: true, strict: true })
