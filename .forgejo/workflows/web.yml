@@ -27,7 +27,11 @@ jobs:
           auth="Authorization: Bearer $WEBLY_API_KEY"
           files=()
           while IFS= read -r f; do files+=(-F "files=@$f;filename=$f"); done < <(find . -type f ! -name '.*' | sed 's|^\./||' | sort)
-          curl -fsS -H "$auth" -F replace=true --form-string "message=${MESSAGE:-Deploy ${GITHUB_SHA::7}}" "${files[@]}" "$API/websites/$SITE/deploy" > deploy.json
+          # git is the source of truth: base the new version on whatever head is now
+          head=$(curl -fsS -H "$auth" "$API/websites/$SITE" | python3 -c 'import json,sys;print(json.load(sys.stdin)["headVersion"])')
+          status=$(curl -sS -o deploy.json -w '%{http_code}' -H "$auth" -F replace=true -F "expectedHeadVersion=$head" \
+            --form-string "message=${MESSAGE:-Deploy ${GITHUB_SHA::7}}" "${files[@]}" "$API/websites/$SITE/deploy")
+          [ "$status" = 200 ] || [ "$status" = 201 ] || { echo "deploy failed ($status)"; cat deploy.json; exit 1; }
           version=$(python3 -c 'import json;print(json.load(open("deploy.json"))["version"])')
           for attempt in 1 2 3 4 5; do
             status=$(curl -sS -o publish.json -w '%{http_code}' -H "$auth" -H 'Content-Type: application/json' -d "{\"version\":$version,\"wait\":60}" "$API/websites/$SITE/publish")
