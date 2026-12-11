@@ -24,17 +24,18 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
 <style>
 /* One family in two widths: condensed Archivo for numbers and headlines, normal width for reading.
-   Ink on paper with a single trail-marker orange. Rules instead of cards; an 8px spacing scale. */
+   Ink on paper; trail-marker orange is only ever an accent (dots, bars, stripes), never behind text.
+   Text is 4.5:1 or better and control edges (--edge) 3:1 or better in both themes. 8px spacing scale. */
 :root {
-  --paper: #f3f3ef; --sheet: #fbfbf8; --ink: #121212; --soft: #5f5f58; --rule: #d6d6cf; --hair: #e8e8e1;
-  --signal: #ff4f00; --on-signal: #121212;
+  --paper: #f3f3ef; --sheet: #fbfbf8; --ink: #121212; --soft: #55554f; --rule: #d6d6cf; --hair: #e8e8e1; --edge: #85857d;
+  --signal: #e64500;
   --ctl: 46px; --r: 4px; --line: 1.5px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #111110; --sheet: #1a1a18; --ink: #efeee8; --soft: #a3a29a; --rule: #34342f; --hair: #232320;
-    --signal: #ff5f1a; --on-signal: #111110;
+    --paper: #111110; --sheet: #1a1a18; --ink: #efeee8; --soft: #a8a79f; --rule: #34342f; --hair: #262623; --edge: #74746c;
+    --signal: #ff5f1a;
     color-scheme: dark;
   }
 }
@@ -73,19 +74,19 @@ button, .btn {
 }
 button:hover, .btn:hover { background: var(--hair); }
 button:active, .btn:active { transform: translateY(1px); }
-.go { background: var(--signal); border-color: var(--signal); color: var(--on-signal); font-weight: 750; }
-.go:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.go { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 750; box-shadow: inset 0 -4px 0 var(--signal); padding-bottom: 2px; }
+.go:hover { background: color-mix(in srgb, var(--ink) 82%, var(--paper)); border-color: color-mix(in srgb, var(--ink) 82%, var(--paper)); }
 .text { height: auto; border: 0; padding: 0; font-size: inherit; font-weight: 500; color: var(--soft); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
 .text:hover { background: none; color: var(--ink); text-decoration-color: currentColor; }
 button:disabled { opacity: .5; cursor: default; }
-input, textarea { display: block; width: 100%; background: var(--sheet); border: var(--line) solid var(--rule); font-size: 16px; line-height: 1.4; transition: border-color .12s; }
+input, textarea { display: block; width: 100%; background: var(--sheet); border: var(--line) solid var(--edge); font-size: 16px; line-height: 1.4; transition: border-color .12s; }
 input { height: var(--ctl); padding: 0 14px; }
 textarea { padding: 12px 14px; min-height: 104px; resize: vertical; }
-input:hover, textarea:hover { border-color: var(--soft); }
+input:hover, textarea:hover { border-color: var(--ink); }
 input:focus, textarea:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 35%, transparent); }
 :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 input:focus-visible, textarea:focus-visible { outline: none; }
-input::placeholder, textarea::placeholder { color: var(--soft); opacity: .75; }
+input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
 input[type="datetime-local"] { font-variant-numeric: tabular-nums; min-width: 0; }
 input[type="datetime-local"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .55; }
 input[type="datetime-local"]:not(:valid)::-webkit-datetime-edit, input[type="datetime-local"][data-empty]::-webkit-datetime-edit { color: var(--soft); }
@@ -121,7 +122,7 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 .date { grid-area: date; line-height: 1; }
 .date b { display: block; font: 850 44px/.85 "Archivo"; font-variation-settings: "wdth" 62; }
 .date span { display: block; font-size: 12px; font-weight: 650; margin-top: 8px; color: var(--soft); white-space: nowrap; }
-.date.tbd b { color: var(--rule); }
+.date.tbd b { color: var(--soft); }
 .cell-title { grid-area: title; min-width: 0; }
 .cell-title .t { font: 750 20px/1.15 "Archivo"; font-variation-settings: "wdth" 85; overflow-wrap: anywhere; }
 .cell-title .h { font-size: 14px; color: var(--soft); margin-top: 2px; }
@@ -194,11 +195,11 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 .opt .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: 14px; color: var(--soft); margin-top: 4px; }
 .opt .voters { font-size: 13px; color: var(--soft); margin-top: 6px; overflow-wrap: anywhere; }
 .opt .tools { display: flex; gap: 16px; font-size: 13px; margin-top: 8px; }
-.locked-tag { font-size: 12px; font-weight: 700; color: var(--signal); display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.locked-tag { font-size: 12px; font-weight: 700; color: var(--ink); display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
 .vote { min-width: 72px; padding: 0 14px; font-size: 17px; font-weight: 750; }
 .vote svg { width: 16px; height: 16px; }
 .vote[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-.vote[aria-pressed="false"] svg { opacity: .35; }
+.vote[aria-pressed="false"] svg { opacity: .5; }
 .suggest { margin-top: 16px; }
 
 /* people + comments */
@@ -212,10 +213,10 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 
 /* new meetup */
 .ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.ideas button { height: 34px; padding: 0 12px; border-color: var(--rule); font-weight: 500; font-size: 14px; }
+.ideas button { height: 34px; padding: 0 12px; border-color: var(--edge); font-weight: 500; font-size: 14px; }
 .ideas button:hover { border-color: var(--ink); background: none; }
 .picker { position: relative; }
-.results { display: grid; border: var(--line) solid var(--rule); border-top: 0; border-radius: 0 0 var(--r) var(--r); background: var(--sheet); }
+.results { display: grid; border: var(--line) solid var(--edge); border-top: 0; border-radius: 0 0 var(--r) var(--r); background: var(--sheet); }
 .results:empty { display: none; }
 .results button { justify-content: flex-start; border: 0; border-top: 1px solid var(--hair); border-radius: 0; font-weight: 500; padding: 0 14px; }
 .results button:first-child { border-top: 0; }
