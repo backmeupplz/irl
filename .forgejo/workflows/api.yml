@@ -1,0 +1,19 @@
+name: API
+# api/ deploys itself: Tugport (service irl.api) rebuilds on every push to main that touches api/**.
+on:
+  pull_request:
+    paths: ['api/**', '.forgejo/workflows/api.yml']
+  push:
+    branches: [main]
+    paths: ['api/**', '.forgejo/workflows/api.yml']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun test

@@ -3,95 +3,185 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IRL: meet up with friends anywhere in Canada</title>
-<meta name="description" content="Plan real-life meetups with friends anywhere in Canada. Suggest times and places, vote on them, check the weather and RSVP with just your email.">
+<title>IRL: get off the group chat</title>
+<meta name="description" content="Plan meetups with your friends anywhere in Canada. Suggest times and places, vote, check the forecast and RSVP with just your email.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="IRL: meet up with friends anywhere in Canada">
-<meta property="og:description" content="Suggest times and places, vote on them, check the weather and RSVP with just your email.">
+<meta property="og:title" content="IRL: get off the group chat">
+<meta property="og:description" content="Plan meetups with your friends anywhere in Canada. Suggest times and places, vote, check the forecast and RSVP with just your email.">
 <meta property="og:image" content="/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="IRL: meet up with friends anywhere in Canada">
-<meta name="twitter:description" content="Suggest times and places, vote on them, check the weather and RSVP with just your email.">
+<meta name="twitter:title" content="IRL: get off the group chat">
+<meta name="twitter:description" content="Plan meetups with your friends anywhere in Canada. Suggest times and places, vote, check the forecast and RSVP with just your email.">
 <meta name="twitter:image" content="/og.png">
-<meta name="theme-color" content="#d52b1e">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8D%81%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#ff4f00">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ff4f00'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23111'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
 <style>
+/* One family, many widths: condensed Archivo for dates and headlines, normal width for reading.
+   Ink on paper with a single hi-vis trail-marker orange. Rules instead of cards. */
 :root {
-  --bg: #faf8f5; --card: #ffffff; --ink: #1c1a17; --muted: #6b655d; --line: #e7e2da;
-  --accent: #d52b1e; --accent-ink: #ffffff; --soft: #fbe9e7; --ok: #1f7a4d; --ok-soft: #e3f3ea;
+  --paper: #f3f3ef; --sheet: #fbfbf8; --ink: #121212; --soft: #5b5b55; --rule: #d6d6cf; --hair: #e6e6df;
+  --signal: #ff4f00; --on-signal: #121212; --mark: #ffe0d2;
+  --cond: "Archivo", system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #141312; --card: #1e1c1a; --ink: #f2efea; --muted: #a39d94; --line: #34302c;
-    --accent: #ef4b3c; --accent-ink: #ffffff; --soft: #3a1d1a; --ok: #5cc98f; --ok-soft: #173326;
+    --paper: #111110; --sheet: #191917; --ink: #efeee8; --soft: #9d9c94; --rule: #34342f; --hair: #262622;
+    --signal: #ff5f1a; --on-signal: #111110; --mark: #3a1c0e;
     color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-main { max-width: 720px; margin: 0 auto; padding: 20px 16px 64px; }
-a { color: inherit; }
-h1 { font-size: 28px; line-height: 1.2; margin: 8px 0 6px; letter-spacing: -0.01em; }
-h2 { font-size: 18px; margin: 32px 0 10px; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 var(--cond); font-variation-settings: "wdth" 100; }
+main { max-width: 760px; margin: 0 auto; padding: 0 16px 96px; }
+a { color: inherit; text-underline-offset: 3px; }
 p { margin: 0 0 12px; }
-.muted { color: var(--muted); }
-.small { font-size: 14px; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-.brand { font-weight: 800; font-size: 20px; text-decoration: none; letter-spacing: -0.02em; }
-.brand span { color: var(--accent); }
-.who { display: flex; gap: 10px; align-items: center; min-width: 0; }
-.who .email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soft { color: var(--soft); }
+.num { font-variant-numeric: tabular-nums; }
+.cond { font-stretch: 62%; font-variation-settings: "wdth" 62; }
+
+/* header */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; border-bottom: 2px solid var(--ink); }
+.mark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font: 900 26px/1 var(--cond); font-variation-settings: "wdth" 62; letter-spacing: .01em; }
+.mark i { width: 14px; height: 14px; background: var(--signal); border-radius: 50%; box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
+.who { display: flex; gap: 12px; align-items: baseline; min-width: 0; font-size: 14px; }
+.who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+
+/* type */
+.display { font: 850 clamp(56px, 15vw, 112px)/.86 var(--cond); font-variation-settings: "wdth" 62; letter-spacing: -.01em; margin: 40px 0 20px; text-wrap: balance; }
+.display em { font-style: normal; color: var(--signal); }
+h1 { font: 800 clamp(40px, 10vw, 68px)/.92 var(--cond); font-variation-settings: "wdth" 62; margin: 28px 0 12px; overflow-wrap: anywhere; text-wrap: balance; }
+h2 { font: 800 15px/1 var(--cond); font-variation-settings: "wdth" 100; margin: 44px 0 0; padding-bottom: 10px; border-bottom: 2px solid var(--ink); display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+h2 small { font-weight: 500; color: var(--soft); font-size: 13px; }
+.lede { font-size: 19px; line-height: 1.45; max-width: 34em; color: var(--soft); }
+
+/* controls */
 button, .btn {
-  font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--ink);
-  border-radius: 10px; padding: 9px 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  font: 650 15px/1 var(--cond); color: var(--ink); background: transparent; border: 1.5px solid var(--ink); border-radius: 4px;
+  padding: 11px 16px; min-height: 42px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background-color .12s cubic-bezier(.2, .7, .3, 1), color .12s, transform .12s cubic-bezier(.2, .7, .3, 1);
 }
-button:hover, .btn:hover { border-color: var(--muted); }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-button.link { border: 0; background: none; padding: 4px; color: var(--muted); font-weight: 500; }
-button:disabled { opacity: .6; cursor: default; }
-button[aria-pressed="true"] { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
-input, textarea { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
-input:focus, textarea:focus, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-textarea { min-height: 84px; resize: vertical; }
-label { display: block; font-weight: 600; margin: 16px 0 6px; }
-.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.row > input { flex: 1 1 200px; width: auto; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
-.events { display: grid; gap: 10px; }
-.event { display: block; text-decoration: none; }
-.event:hover { border-color: var(--muted); }
-.event h3 { margin: 0 0 4px; font-size: 18px; }
-.meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 14px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { border-radius: 999px; padding: 6px 12px; font-weight: 500; }
-.opt { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
-.opt:first-child { border-top: 0; }
-.opt .vote { min-width: 58px; justify-content: center; }
-.opt .what { min-width: 0; overflow-wrap: anywhere; }
-.opt .voters { grid-column: 2 / 4; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-.opt .actions { display: flex; gap: 4px; }
-.locked { background: var(--soft); border-color: var(--accent); }
-.tag { font-size: 12px; font-weight: 700; color: var(--accent); }
-.wx { white-space: nowrap; }
-.rsvp { display: flex; gap: 8px; flex-wrap: wrap; }
-.comment { padding: 12px 0; border-top: 1px solid var(--line); }
-.comment:first-child { border-top: 0; }
-.comment .body { white-space: pre-wrap; overflow-wrap: anywhere; }
-.details { white-space: pre-wrap; overflow-wrap: anywhere; }
-.results { display: grid; gap: 6px; margin-top: 8px; }
-.results button { justify-content: flex-start; font-weight: 500; }
-.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; max-width: calc(100% - 32px); }
+button:hover, .btn:hover { background: var(--hair); }
+button:active, .btn:active { transform: translateY(1px); }
+.go { background: var(--signal); border-color: var(--signal); color: var(--on-signal); font-weight: 750; }
+.go:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.text { border: 0; padding: 4px 0; min-height: 0; color: var(--soft); font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.text:hover { background: none; color: var(--ink); text-decoration-color: currentColor; }
+button:disabled { opacity: .5; cursor: default; }
+input, textarea {
+  font: 400 16px/1.4 var(--cond); color: var(--ink); background: var(--sheet); width: 100%;
+  border: 0; border-bottom: 1.5px solid var(--ink); border-radius: 0; padding: 12px 2px;
+}
+input::placeholder, textarea::placeholder { color: var(--soft); opacity: .8; }
+textarea { min-height: 88px; resize: vertical; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+input:focus, textarea:focus { outline: none; border-bottom-color: var(--signal); box-shadow: 0 1.5px 0 var(--signal); }
+label { display: block; font-weight: 700; font-size: 14px; margin: 28px 0 4px; }
+label small { font-weight: 400; color: var(--soft); }
+.field { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.field > input { flex: 1 1 220px; width: auto; }
+
+/* timetable */
+.table { list-style: none; margin: 0; padding: 0; }
+.row { display: grid; grid-template-columns: 64px 1fr auto; gap: 4px 18px; align-items: center; padding: 16px 4px; border-bottom: 1px solid var(--rule); text-decoration: none; transition: background-color .12s; }
+.row:hover { background: var(--sheet); }
+.date { text-align: left; line-height: 1; }
+.date b { display: block; font: 850 46px/.85 var(--cond); font-variation-settings: "wdth" 62; }
+.date span { display: block; font: 700 12px/1 var(--cond); margin-top: 6px; color: var(--soft); }
+.date.tbd b { color: var(--rule); }
+.row .title { font: 750 21px/1.1 var(--cond); font-variation-settings: "wdth" 85; overflow-wrap: anywhere; }
+.row .sub { font-size: 14px; color: var(--soft); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; }
+.count { text-align: right; line-height: 1; }
+.count b { display: block; font: 850 30px/1 var(--cond); font-variation-settings: "wdth" 62; }
+.count span { font-size: 12px; color: var(--soft); }
+.empty { padding: 28px 0; color: var(--soft); }
+
+/* weather */
+.wx { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--soft); }
+.wx svg { width: 17px; height: 17px; flex: none; }
+.wx:empty { display: none; }
+
+/* event ticket */
+.stub {
+  position: relative; background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 6px; margin-top: 20px;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+}
+.stub > div { padding: 16px 16px 18px; border-left: 1.5px dashed var(--rule); min-width: 0; }
+.stub > div:first-child { border-left: 0; }
+.stub dt { font-size: 12px; font-weight: 700; color: var(--soft); margin-bottom: 8px; display: flex; gap: 6px; align-items: center; }
+.stub dd { margin: 0; font: 750 20px/1.1 var(--cond); font-variation-settings: "wdth" 80; overflow-wrap: anywhere; }
+.stub dd small { display: block; font: 400 13px/1.3 var(--cond); color: var(--soft); margin-top: 6px; }
+.stub .wx { color: var(--ink); flex-wrap: wrap; }
+.stub .wx small { flex-basis: 100%; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); display: inline-block; }
+.dot.open { background: transparent; box-shadow: inset 0 0 0 1.5px var(--soft); }
+.byline { color: var(--soft); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.details { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; max-width: 36em; margin-top: 16px; }
+@media (max-width: 620px) {
+  .stub { grid-template-columns: 1fr 1fr; }
+  .stub > div:nth-child(3) { border-left: 0; }
+  .stub > div:nth-child(n+3) { border-top: 1.5px dashed var(--rule); }
+}
+
+/* rsvp segmented control */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; margin-top: 14px; }
+.seg button { border: 0; border-left: 1.5px solid var(--ink); border-radius: 0; min-height: 52px; flex-direction: column; gap: 4px; }
+.seg button:first-child { border-left: 0; }
+.seg button small { font-weight: 500; font-size: 12px; color: var(--soft); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.seg button[aria-pressed="true"] small { color: inherit; opacity: .7; }
+
+/* vote rows */
+.opt { position: relative; display: grid; grid-template-columns: 34px 1fr auto; gap: 2px 14px; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--rule); isolation: isolate; }
+.opt .bar { position: absolute; left: 0; bottom: -1px; height: 3px; width: 100%; background: var(--signal); transform-origin: left; z-index: 1; transition: transform .25s cubic-bezier(.2, .7, .3, 1); }
+.check { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 4px; }
+.check svg { width: 16px; height: 16px; opacity: 0; }
+.check[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.check[aria-pressed="true"] svg { opacity: 1; }
+.opt .what { font: 650 18px/1.2 var(--cond); font-variation-settings: "wdth" 90; overflow-wrap: anywhere; min-width: 0; }
+.opt .what .wx, .opt .what a { font: 400 14px/1.4 var(--cond); margin-top: 2px; }
+.opt .what > div { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; }
+.opt .votes { font: 850 26px/1 var(--cond); font-variation-settings: "wdth" 62; text-align: right; }
+.opt .who { grid-column: 2 / 4; font-size: 13px; color: var(--soft); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 0 12px; justify-content: space-between; }
+.opt .tools { display: flex; gap: 14px; }
+.locked-tag { font-size: 12px; font-weight: 750; color: var(--signal); display: inline-flex; gap: 6px; align-items: center; }
+.suggest { margin-top: 14px; }
+
+/* people + comments */
+.people { display: grid; gap: 14px; margin-top: 16px; }
+.people b { font-size: 14px; }
+.people p { margin: 2px 0 0; color: var(--soft); overflow-wrap: anywhere; }
+.comment { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.comment .meta { font-size: 13px; color: var(--soft); display: flex; gap: 12px; }
+.comment .body { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 4px; }
+
+/* new meetup */
+.ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ideas button { min-height: 36px; padding: 8px 12px; border-color: var(--rule); font-weight: 550; }
+.ideas button:hover { border-color: var(--ink); background: none; }
+.results { display: grid; margin-top: 4px; }
+.results button { justify-content: flex-start; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; font-weight: 500; padding: 12px 2px; }
+.stack { display: grid; gap: 6px; }
+.pin { display: inline-flex; align-items: center; gap: 4px; }
+.pin svg { width: 14px; height: 14px; }
+
+.back { display: inline-block; margin-top: 20px; font-size: 14px; color: var(--soft); }
+.loading { height: 3px; background: linear-gradient(90deg, var(--signal) 40%, transparent 40%) 0 0 / 250% 100%; animation: load 1s cubic-bezier(.4, 0, .2, 1) infinite; margin-top: -2px; }
+@keyframes load { from { background-position: 100% 0 } to { background-position: -150% 0 } }
+.toast { position: fixed; left: 16px; right: 16px; bottom: 16px; margin: 0 auto; max-width: 460px; background: var(--ink); color: var(--paper); padding: 14px 16px; border-left: 6px solid var(--signal); border-radius: 4px; font-weight: 550; }
 .toast:empty { display: none; }
-.hero { padding: 40px 0 8px; }
-.hero h1 { font-size: 34px; }
-details summary { cursor: pointer; font-weight: 600; margin: 28px 0 10px; }
-.foot { margin-top: 48px; font-size: 13px; color: var(--muted); }
+.foot { margin-top: 64px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--soft); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.signin { margin-top: 8px; max-width: 520px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <main id="app"></main>
-<div class="toast" id="toast" role="status"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 const API = location.hostname === 'localhost' ? 'http://localhost:8080' : 'https://irl-api.borodutch.com'
 const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} } }
@@ -114,6 +204,25 @@ function h(tag, props, ...kids) {
   return el
 }
 
+// Line icons (our own constant markup, never user input).
+const PATHS = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  part: '<path d="M12 3v1.5M5.6 5.6l1 1M3 12h1.5M17.4 6.6l1-1"/><path d="M8.5 10.5a3.5 3.5 0 0 1 6.6-1.6"/><path d="M9 20h8a4 4 0 0 0 0-8 5 5 0 0 0-9.6 1.6A3.2 3.2 0 0 0 9 20z"/>',
+  cloud: '<path d="M7 19h10a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.5 2A3.5 3.5 0 0 0 7 19z"/>',
+  fog: '<path d="M4 9h16M3 13h18M5 17h14M8 21h8"/>',
+  rain: '<path d="M7 15h10a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.5 2A3.5 3.5 0 0 0 7 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+  snow: '<path d="M7 15h10a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.5 2A3.5 3.5 0 0 0 7 15z"/><path d="M8 19h.01M12 21h.01M16 19h.01M10 22h.01M14 22h.01"/>',
+  storm: '<path d="M7 15h10a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.5 2A3.5 3.5 0 0 0 7 15z"/><path d="M13 15l-3 4h4l-3 4"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="2.5"/>',
+  pin: '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+}
+function icon(name) {
+  const s = document.createElement('span')
+  s.style.display = 'contents'
+  s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`
+  return s.firstChild
+}
+
 let toastTimer
 function toast(msg) {
   const t = document.getElementById('toast')
@@ -133,7 +242,7 @@ async function api(method, path, body) {
   return data
 }
 
-// Wraps a click/submit handler: disables the button, shows errors, then re-renders.
+// Wraps a click/submit handler: disables the button while it runs and shows errors.
 const act = (fn) => async (e) => {
   e.preventDefault()
   const btn = e.submitter || e.currentTarget
@@ -151,6 +260,7 @@ function signOut() {
 // Times are wall-clock strings ("2026-12-14T19:00") in the event city's own time zone.
 const fmt = (v, opts = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) =>
   new Date(`${v}:00Z`).toLocaleString('en-CA', { ...opts, timeZone: 'UTC' })
+const hour = (v) => fmt(v, { hour: 'numeric', minute: '2-digit' })
 const nowIn = (tz) => new Date().toLocaleString('sv-SE', { timeZone: tz }).replace(' ', 'T').slice(0, 16)
 const ago = (ms) => {
   const s = (Date.now() - ms) / 1000
@@ -159,6 +269,7 @@ const ago = (ms) => {
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`
   return new Date(ms).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })
 }
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 // Weather from Open-Meteo (free, no key): hourly forecast for the next 16 days in the city's local time.
 const forecasts = {}
@@ -170,20 +281,23 @@ function forecast(e) {
     .catch(() => ({}))
   return forecasts[key]
 }
-const sky = (c) => c === 0 ? '☀️' : c <= 2 ? '🌤️' : c === 3 ? '☁️' : c <= 48 ? '🌫️' : c <= 57 ? '🌦️' : c <= 67 ? '🌧️' : c <= 77 ? '🌨️' : c <= 82 ? '🌧️' : c <= 86 ? '🌨️' : '⛈️'
-function weather(e, time) {
-  const el = h('span', { class: 'wx muted' })
+const sky = (c) => c === 0 ? 'sun' : c <= 2 ? 'part' : c === 3 ? 'cloud' : c <= 48 ? 'fog' : c <= 67 ? 'rain' : c <= 77 ? 'snow' : c <= 82 ? 'rain' : c <= 86 ? 'snow' : 'storm'
+const SKY = { sun: 'Clear', part: 'Some cloud', cloud: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' }
+function weather(e, time, long) {
+  const el = h('span', { class: 'wx' })
   forecast(e).then((f) => {
     const w = f[`${time.slice(0, 13)}:00`]
-    el.textContent = w ? `${sky(w.c)} ${Math.round(w.t)}°C${w.p ? ` · ${w.p}% rain` : ''}` : ''
-    el.title = w ? 'Forecast from Open-Meteo' : ''
+    if (!w) return long && el.append('No forecast yet')
+    el.title = `${SKY[sky(w.c)]}, forecast from Open-Meteo`
+    if (long) return el.append(icon(sky(w.c)), `${Math.round(w.t)}°`, h('small', {}, SKY[sky(w.c)], w.p ? `, ${w.p}% chance of rain` : ''))
+    el.append(icon(sky(w.c)), `${Math.round(w.t)}°`, w.p ? ` · ${w.p}% rain` : '')
   })
   return el
 }
 
 // The locked-in option, else the one with the most votes (earliest time on a tie).
 function pick(e, kind) {
-  const opts = e.options.filter((o) => o.kind === kind)
+  const opts = e.options.filter((o) => o.kind === kind).sort((a, b) => kind === 'time' ? a.value.localeCompare(b.value) : 0)
   const locked = opts.find((o) => o.id === (kind === 'time' ? e.time_id : e.place_id))
   return locked ? { ...locked, locked: true } : opts.reduce((best, o) => (!best || o.votes.length > best.votes.length ? o : best), null)
 }
@@ -194,76 +308,87 @@ function calendarUrl(e, time, place) {
   const q = new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: `${stamp(start)}/${stamp(new Date(+start + 2 * 3600e3))}`, ctz: e.tz, details: `${e.details}\n\n${location.origin}/#/e/${e.id}`.trim(), location: place ? `${place.value}, ${e.city}` : e.city })
   return `https://calendar.google.com/calendar/render?${q}`
 }
+const city = (e) => e.city.split(',')[0]
 
 function topBar(email) {
-  return h('div', { class: 'top' },
-    h('a', { class: 'brand', href: '#/' }, 'IRL', h('span', {}, '.')),
-    email && h('div', { class: 'who small' }, h('span', { class: 'email muted' }, email), h('button', { class: 'link', onclick: signOut }, 'Sign out')))
+  return h('header', { class: 'top' },
+    h('a', { class: 'mark', href: '#/', 'aria-label': 'IRL, all meetups' }, h('i'), 'IRL'),
+    email && h('div', { class: 'who' }, h('span', {}, email), h('button', { class: 'text', onclick: signOut }, 'Sign out')))
 }
+const foot = () => h('footer', { class: 'foot' },
+  h('span', {}, 'Forecasts by ', h('a', { href: 'https://open-meteo.com', target: '_blank', rel: 'noopener' }, 'Open-Meteo')),
+  h('a', { href: 'https://git.borodutch.com/backmeupplz/irl', target: '_blank', rel: 'noopener' }, 'Source code'))
 
 function renderSignIn() {
   let email = store.get('irl_email') || ''
   const step = (sent) => {
     render(
       topBar(),
-      h('div', { class: 'hero' },
-        h('h1', {}, 'Meet your friends in real life'),
-        h('p', { class: 'muted' }, 'Plan meetups anywhere in Canada. Anyone can suggest an event, a few times and a few places, everyone votes, checks the weather and RSVPs. No profiles, just your email.')),
+      h('p', { class: 'display' }, 'Get off the group chat', h('em', {}, '.')),
+      h('p', { class: 'lede' }, 'Plan the next hike, dinner or round of drinks with your friends anywhere in Canada. Suggest a few times and places, let everyone vote, see the forecast for each option and RSVP with just your email.'),
       sent
-        ? h('form', { class: 'card', onsubmit: act(async (e) => {
+        ? h('form', { class: 'signin', onsubmit: act(async (e) => {
               const d = await api('POST', '/auth/verify', { email, code: e.target.code.value.trim() })
               token = d.token
               store.set('irl_token', token)
               route()
             }) },
-            h('label', { for: 'code' }, `Enter the 6-digit code we sent to ${email}`),
-            h('div', { class: 'row' },
-              h('input', { id: 'code', name: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '\\d{6}', maxlength: '6', required: true, placeholder: '123456' }),
-              h('button', { class: 'primary' }, 'Sign in')),
-            h('p', { class: 'small muted', style: 'margin-top:10px' }, 'Nothing there? Check spam, or ', h('button', { class: 'link', type: 'button', onclick: () => step(false) }, 'use another email'), '.'))
-        : h('form', { class: 'card', onsubmit: act(async (e) => {
+            h('label', { for: 'code' }, 'The 6-digit code we sent to ', email),
+            h('div', { class: 'field' },
+              h('input', { id: 'code', name: 'code', class: 'num', inputmode: 'numeric', autocomplete: 'one-time-code', pattern: '\\d{6}', maxlength: '6', required: true, placeholder: '000000' }),
+              h('button', { class: 'go' }, 'Sign in')),
+            h('p', { class: 'soft', style: 'margin-top:14px;font-size:14px' }, 'Nothing arrived? Check spam, or ', h('button', { class: 'text', type: 'button', onclick: () => step(false) }, 'use another email'), '.'))
+        : h('form', { class: 'signin', onsubmit: act(async (e) => {
               email = e.target.email.value.trim().toLowerCase()
               await api('POST', '/auth/code', { email })
               store.set('irl_email', email)
               step(true)
             }) },
             h('label', { for: 'email' }, 'Your email'),
-            h('div', { class: 'row' },
+            h('div', { class: 'field' },
               h('input', { id: 'email', name: 'email', type: 'email', autocomplete: 'email', required: true, value: email, placeholder: 'you@example.com' }),
-              h('button', { class: 'primary' }, 'Email me a code'))),
-      h('p', { class: 'foot' }, 'Weather by Open-Meteo. ', h('a', { href: 'https://git.borodutch.com/backmeupplz/irl', target: '_blank', rel: 'noopener' }, 'Open source'), '.'))
+              h('button', { class: 'go' }, 'Email me a code')),
+            h('p', { class: 'soft', style: 'margin-top:14px;font-size:14px' }, 'No password and no profile. Your email is only shown to people who are signed in.')),
+      foot())
     app.querySelector('input')?.focus()
   }
   step(false)
 }
 
-function eventCard(e) {
+function eventRow(e) {
   const time = pick(e, 'time'), place = pick(e, 'place')
-  const going = e.rsvps.filter((r) => r.status === 'yes').length, maybe = e.rsvps.filter((r) => r.status === 'maybe').length
-  return h('a', { class: 'card event', href: `#/e/${e.id}` },
-    h('h3', {}, e.title),
-    h('div', { class: 'meta' },
-      h('span', {}, time ? `${time.locked ? '' : 'Leading: '}${fmt(time.value)}` : 'No time yet'),
-      time && weather(e, time.value),
-      h('span', {}, `📍 ${place ? `${place.value}, ` : ''}${e.city}`),
-      h('span', {}, `${going} going${maybe ? `, ${maybe} maybe` : ''}`)))
+  const going = e.rsvps.filter((r) => r.status === 'yes').length
+  return h('li', {}, h('a', { class: 'row', href: `#/e/${e.id}` },
+    time
+      ? h('div', { class: 'date num' }, h('b', {}, fmt(time.value, { day: 'numeric' })), h('span', {}, `${fmt(time.value, { weekday: 'short' })} · ${fmt(time.value, { month: 'short' })}`))
+      : h('div', { class: 'date tbd' }, h('b', {}, '?'), h('span', {}, 'No date')),
+    h('div', {},
+      h('div', { class: 'title' }, e.title),
+      h('div', { class: 'sub' },
+        time && h('span', { class: 'num' }, time.locked ? hour(time.value) : `${hour(time.value)}, leading`),
+        h('span', { class: 'pin' }, icon('pin'), place ? `${place.value}, ${city(e)}` : e.city),
+        time && weather(e, time.value))),
+    h('div', { class: 'count num' }, h('b', {}, going), h('span', {}, 'going'))))
 }
 
 async function renderList() {
+  render(topBar(store.get('irl_email')), h('div', { class: 'loading' }))
   const { me, events } = await api('GET', '/events')
   const when = (e) => pick(e, 'time')?.value
   const upcoming = events.filter((e) => when(e) && when(e).slice(0, 10) >= nowIn(e.tz).slice(0, 10)).sort((a, b) => when(a).localeCompare(when(b)))
   const open = events.filter((e) => !when(e))
-  const past = events.filter((e) => when(e) && !upcoming.includes(e))
+  const past = events.filter((e) => when(e) && !upcoming.includes(e)).sort((a, b) => when(b).localeCompare(when(a)))
+  const section = (title, list, note) => list.length > 0 && [h('h2', {}, title, h('small', {}, note || plural(list.length, 'meetup', 'meetups'))), h('ul', { class: 'table' }, list.map(eventRow))]
   render(
     topBar(me),
-    h('div', { class: 'row', style: 'justify-content:space-between' },
+    h('div', { class: 'field', style: 'justify-content:space-between;align-items:end' },
       h('h1', {}, 'Meetups'),
-      h('a', { class: 'btn primary', href: '#/new', style: 'background:var(--accent);color:var(--accent-ink);border-color:var(--accent)' }, '+ New meetup')),
-    !events.length && h('p', { class: 'muted' }, 'Nothing planned yet. Start one: drinks after work, a hike on Saturday, coffee next week.'),
-    upcoming.length > 0 && [h('h2', {}, 'Coming up'), h('div', { class: 'events' }, upcoming.map(eventCard))],
-    open.length > 0 && [h('h2', {}, 'Needs a time'), h('div', { class: 'events' }, open.map(eventCard))],
-    past.length > 0 && h('details', {}, h('summary', {}, `Past (${past.length})`), h('div', { class: 'events' }, past.map(eventCard))))
+      h('a', { class: 'btn go', href: '#/new', style: 'margin-bottom:14px' }, 'Start a meetup')),
+    !events.length && h('p', { class: 'empty' }, 'Nothing planned yet. Start the first one: drinks after work, a hike on Saturday or coffee next week.'),
+    section('Coming up', upcoming),
+    section('Needs a date', open, 'vote on a time'),
+    past.length > 0 && h('details', {}, h('summary', { class: 'text', style: 'margin-top:36px;cursor:pointer' }, `Past meetups (${past.length})`), h('ul', { class: 'table' }, past.map(eventRow))),
+    foot())
 }
 
 function cityPicker(onPick) {
@@ -287,9 +412,9 @@ function cityPicker(onPick) {
       const d = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&countryCode=CA&language=en`).then((r) => r.json()).catch(() => ({}))
       results.replaceChildren(...(d.results || []).map((r) => {
         const c = { city: [r.name, r.admin1].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude, tz: r.timezone }
-        return h('button', { type: 'button', onclick: () => choose(c) }, `📍 ${c.city}`)
+        return h('button', { type: 'button', onclick: () => choose(c) }, h('span', { class: 'pin' }, icon('pin'), c.city))
       }))
-      if (!d.results) results.replaceChildren(h('p', { class: 'small muted' }, 'No Canadian place by that name.'))
+      if (!d.results) results.replaceChildren(h('p', { class: 'soft', style: 'margin:10px 0 0;font-size:14px' }, 'No place in Canada by that name.'))
     }, 250)
   })
   if (saved) onPick(saved)
@@ -297,38 +422,38 @@ function cityPicker(onPick) {
 }
 
 function renderNew() {
-  let city = null
-  const times = h('div', { class: 'events' }), places = h('div', { class: 'events' })
-  const addTime = () => times.append(h('input', { type: 'datetime-local', name: 'time', step: '900' }))
-  const addPlace = () => places.append(h('input', { name: 'place', maxlength: '200', placeholder: 'A bar, a trailhead, a café…' }))
+  let picked = null
+  const times = h('div', { class: 'stack' }), places = h('div', { class: 'stack' })
+  const addTime = () => times.append(h('input', { type: 'datetime-local', name: 'time', step: '900', 'aria-label': 'Time option' }))
+  const addPlace = () => places.append(h('input', { name: 'place', maxlength: '200', placeholder: 'A bar, a trailhead, a café', 'aria-label': 'Place option' }))
   addTime()
   addPlace()
   const form = h('form', { onsubmit: act(async (e) => {
-      if (!city) throw new Error('Pick a city from the list')
+      if (!picked) throw new Error('Pick a city from the list')
       const f = e.target
       const { id } = await api('POST', '/events', {
-        title: f.title.value, details: f.details.value, ...city,
+        title: f.title.value, details: f.details.value, ...picked,
         times: [...f.querySelectorAll('[name=time]')].map((i) => i.value).filter(Boolean),
         places: [...f.querySelectorAll('[name=place]')].map((i) => i.value.trim()).filter(Boolean),
       })
       location.hash = `#/e/${id}`
     }) },
-    h('div', { class: 'chips' }, ['🍻 Drinks', '🥾 Hike', '☕ Coffee', '🍜 Dinner', '🏃 Run', '🎳 Games night'].map((idea) =>
-      h('button', { type: 'button', class: 'chip', onclick: () => { form.title.value = idea; form.title.focus() } }, idea))),
-    h('label', { for: 'title' }, 'What'),
+    h('label', { for: 'title' }, 'What are we doing?'),
     h('input', { id: 'title', name: 'title', required: true, maxlength: '120', placeholder: 'Drinks after work' }),
+    h('div', { class: 'ideas' }, ['Drinks', 'Hike', 'Coffee', 'Dinner', 'Run', 'Board games', 'Climbing'].map((idea) =>
+      h('button', { type: 'button', onclick: () => { form.title.value = idea; form.title.focus() } }, idea))),
     h('label', { for: 'city' }, 'City'),
-    cityPicker((c) => (city = c)),
-    h('label', {}, 'Times to vote on ', h('span', { class: 'muted small' }, '(local time in that city; optional)')),
+    cityPicker((c) => (picked = c)),
+    h('label', {}, 'Times to vote on ', h('small', {}, 'in that city’s local time, optional')),
     times,
-    h('button', { type: 'button', class: 'link', onclick: addTime }, '+ Another time'),
-    h('label', {}, 'Places to vote on ', h('span', { class: 'muted small' }, '(optional)')),
+    h('button', { type: 'button', class: 'text', onclick: addTime }, 'Add another time'),
+    h('label', {}, 'Places to vote on ', h('small', {}, 'optional')),
     places,
-    h('button', { type: 'button', class: 'link', onclick: addPlace }, '+ Another place'),
-    h('label', { for: 'details' }, 'Details ', h('span', { class: 'muted small' }, '(optional)')),
-    h('textarea', { id: 'details', name: 'details', maxlength: '2000', placeholder: 'Anything people should know: dress code, what to bring, how hard the hike is' }),
-    h('p', { style: 'margin-top:20px' }, h('button', { class: 'primary' }, 'Create meetup')))
-  render(topBar(store.get('irl_email')), h('a', { href: '#/', class: 'small muted' }, '← All meetups'), h('h1', {}, 'New meetup'), form)
+    h('button', { type: 'button', class: 'text', onclick: addPlace }, 'Add another place'),
+    h('label', { for: 'details' }, 'Details ', h('small', {}, 'optional')),
+    h('textarea', { id: 'details', name: 'details', maxlength: '2000', placeholder: 'What to bring, how hard the hike is, who’s buying the first round' }),
+    h('p', { style: 'margin-top:28px' }, h('button', { class: 'go' }, 'Create meetup')))
+  render(topBar(store.get('irl_email')), h('a', { href: '#/', class: 'back' }, '← All meetups'), h('h1', {}, 'New meetup'), form)
 }
 
 function optionList(e, me, kind) {
@@ -337,20 +462,26 @@ function optionList(e, me, kind) {
   const lockedId = kind === 'time' ? e.time_id : e.place_id
   const field = kind === 'time' ? 'time_id' : 'place_id'
   const host = e.email === me
-  return h('div', { class: 'card' },
-    !opts.length && h('p', { class: 'muted small' }, kind === 'time' ? 'No times yet. Suggest one below.' : 'No places yet. Suggest one below.'),
-    opts.map((o) => h('div', { class: 'opt' },
-      h('button', { class: 'vote', 'aria-pressed': String(o.votes.includes(me)), title: 'Vote', onclick: act(async () => { await api('POST', `/options/${o.id}/vote`); await renderEvent(e.id) }) }, `✓ ${o.votes.length}`),
-      h('div', { class: 'what' },
-        o.id === lockedId && h('div', { class: 'tag' }, 'LOCKED IN'),
-        kind === 'time'
-          ? h('div', {}, fmt(o.value), ' ', weather(e, o.value))
-          : h('div', {}, o.value, ' ', h('a', { href: mapUrl(o.value, e.city), target: '_blank', rel: 'noopener', class: 'small muted' }, 'map'))),
-      h('div', { class: 'actions' },
-        host && h('button', { class: 'link small', onclick: act(async () => { await api('PATCH', `/events/${e.id}`, { [field]: o.id === lockedId ? null : o.id }); await renderEvent(e.id) }) }, o.id === lockedId ? 'Unlock' : 'Lock in'),
-        o.email === me && h('button', { class: 'link small', title: 'Delete', onclick: act(async () => { await api('DELETE', `/options/${o.id}`); await renderEvent(e.id) }) }, '✕')),
-      o.votes.length > 0 && h('div', { class: 'voters' }, o.votes.join(', ')))),
-    h('form', { class: 'row', style: 'margin-top:12px', onsubmit: act(async (ev) => {
+  const most = Math.max(1, ...opts.map((o) => o.votes.length))
+  return [
+    !opts.length && h('p', { class: 'empty' }, kind === 'time' ? 'No times yet. Suggest one below.' : 'No places yet. Suggest one below.'),
+    opts.map((o) => {
+      const bar = h('div', { class: 'bar', style: `transform:scaleX(${o.votes.length / most})` })
+      return h('div', { class: 'opt' }, bar,
+        h('button', { class: 'check', 'aria-pressed': String(o.votes.includes(me)), 'aria-label': `Vote for ${kind === 'time' ? fmt(o.value) : o.value}`, onclick: act(async () => { await api('POST', `/options/${o.id}/vote`); await renderEvent(e.id) }) }, icon('check')),
+        h('div', { class: 'what' },
+          o.id === lockedId && h('div', { class: 'locked-tag' }, h('span', { class: 'dot' }), 'Locked in'),
+          kind === 'time'
+            ? h('div', {}, h('span', { class: 'num' }, fmt(o.value)), weather(e, o.value))
+            : h('div', {}, o.value, h('a', { href: mapUrl(o.value, e.city), target: '_blank', rel: 'noopener', class: 'soft' }, 'Map'))),
+        h('div', { class: 'votes num', title: plural(o.votes.length, 'vote', 'votes') }, o.votes.length),
+        h('div', { class: 'who' },
+          h('span', {}, o.votes.join(', ')),
+          h('span', { class: 'tools' },
+            host && h('button', { class: 'text', onclick: act(async () => { await api('PATCH', `/events/${e.id}`, { [field]: o.id === lockedId ? null : o.id }); await renderEvent(e.id) }) }, o.id === lockedId ? 'Unlock' : 'Lock in'),
+            o.email === me && h('button', { class: 'text', onclick: act(async () => { await api('DELETE', `/options/${o.id}`); await renderEvent(e.id) }) }, 'Remove'))))
+    }),
+    h('form', { class: 'field suggest', onsubmit: act(async (ev) => {
         const value = ev.target.value.value.trim()
         if (!value) return
         await api('POST', `/events/${e.id}/options`, { kind, value })
@@ -359,51 +490,60 @@ function optionList(e, me, kind) {
       kind === 'time'
         ? h('input', { name: 'value', type: 'datetime-local', step: '900', required: true, 'aria-label': 'Suggest a time' })
         : h('input', { name: 'value', maxlength: '200', required: true, placeholder: 'Suggest a place', 'aria-label': 'Suggest a place' }),
-      h('button', {}, 'Suggest')))
+      h('button', {}, kind === 'time' ? 'Suggest time' : 'Suggest place'))]
 }
 
 async function renderEvent(id) {
   const { me, event: e } = await api('GET', `/events/${id}`)
   const time = pick(e, 'time'), place = pick(e, 'place')
   const mine = e.rsvps.find((r) => r.email === me)?.status
-  const rsvp = (status, text) => h('button', { 'aria-pressed': String(mine === status), onclick: act(async () => { await api('POST', `/events/${id}/rsvp`, { status: mine === status ? '' : status }); await renderEvent(id) }) }, text)
-  const people = (status, title) => {
-    const list = e.rsvps.filter((r) => r.status === status)
-    return list.length > 0 && h('p', {}, h('strong', {}, `${title} (${list.length}): `), h('span', { class: 'muted' }, list.map((r) => r.email).join(', ')))
+  const n = (s) => e.rsvps.filter((r) => r.status === s).length
+  const rsvp = (status, text) => h('button', { 'aria-pressed': String(mine === status), onclick: act(async () => { await api('POST', `/events/${id}/rsvp`, { status: mine === status ? '' : status }); await renderEvent(id) }) },
+    text, h('small', { class: 'num' }, plural(n(status), 'person', 'people')))
+  const status = (opt) => h('span', { class: `dot ${opt?.locked ? '' : 'open'}`, title: opt?.locked ? 'Locked in by the host' : 'Leading the vote' })
+  const people = (s, title) => {
+    const list = e.rsvps.filter((r) => r.status === s)
+    return list.length > 0 && h('div', {}, h('b', {}, `${title}, ${list.length}`), h('p', {}, list.map((r) => r.email).join(', ')))
   }
   let confirmDelete = false
+  const y = scrollY
   render(
     topBar(me),
-    h('a', { href: '#/', class: 'small muted' }, '← All meetups'),
+    h('a', { href: '#/', class: 'back' }, '← All meetups'),
     h('h1', {}, e.title),
-    h('div', { class: 'meta' }, h('span', {}, `📍 ${e.city}`), h('span', {}, `Started by ${e.email}`)),
-    e.details && h('p', { class: 'details', style: 'margin-top:12px' }, e.details),
-    time && h('div', { class: `card ${e.time_id ? 'locked' : ''}`, style: 'margin-top:16px' },
-      h('div', { class: 'tag' }, e.time_id ? 'LOCKED IN' : 'LEADING SO FAR'),
-      h('div', { style: 'font-weight:600;font-size:18px' }, fmt(time.value), place ? ` · ${place.value}` : ''),
-      h('div', { class: 'row small', style: 'margin-top:6px' }, weather(e, time.value), h('a', { href: calendarUrl(e, time, place), target: '_blank', rel: 'noopener' }, 'Add to Google Calendar'))),
+    h('div', { class: 'byline' }, h('span', { class: 'pin' }, icon('pin'), e.city), h('span', {}, `Started by ${e.email}`)),
+    e.details && h('p', { class: 'details' }, e.details),
+    h('dl', { class: 'stub' },
+      h('div', {}, h('dt', {}, status(time), time?.locked ? 'When' : 'When, so far'),
+        h('dd', { class: 'num' }, time ? fmt(time.value, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Not set',
+          time && h('small', {}, hour(time.value)))),
+      h('div', {}, h('dt', {}, status(place), place?.locked ? 'Where' : 'Where, so far'),
+        h('dd', {}, place ? place.value : 'Not set', h('small', {}, e.city))),
+      h('div', {}, h('dt', {}, 'Forecast'), h('dd', {}, time ? weather(e, time.value, true) : '–')),
+      h('div', {}, h('dt', {}, 'Going'), h('dd', { class: 'num' }, String(n('yes')), h('small', {}, n('maybe') ? `${n('maybe')} maybe` : 'so far')))),
+    time && h('p', { style: 'margin-top:12px;font-size:14px' }, h('a', { href: calendarUrl(e, time, place), target: '_blank', rel: 'noopener' }, 'Add to Google Calendar')),
     h('h2', {}, 'Are you in?'),
-    h('div', { class: 'rsvp' }, rsvp('yes', '👍 Going'), rsvp('maybe', '🤔 Maybe'), rsvp('no', '🙅 Can’t make it')),
-    h('h2', {}, 'When'),
+    h('div', { class: 'seg' }, rsvp('yes', 'Going'), rsvp('maybe', 'Maybe'), rsvp('no', 'Can’t go')),
+    h('h2', {}, 'When', h('small', {}, 'tick every time that works for you')),
     optionList(e, me, 'time'),
-    h('h2', {}, 'Where'),
+    h('h2', {}, 'Where', h('small', {}, 'tick every place you’d go')),
     optionList(e, me, 'place'),
-    e.rsvps.length > 0 && [h('h2', {}, 'Who’s coming'), people('yes', 'Going'), people('maybe', 'Maybe'), people('no', 'Can’t make it')],
-    h('h2', {}, 'Comments'),
-    h('div', { class: 'card' },
-      !e.comments.length && h('p', { class: 'muted small' }, 'No comments yet.'),
-      e.comments.map((c) => h('div', { class: 'comment' },
-        h('div', { class: 'small muted' }, `${c.email} · ${ago(c.created)} `,
-          c.email === me && h('button', { class: 'link small', onclick: act(async () => { await api('DELETE', `/comments/${c.id}`); await renderEvent(id) }) }, 'Delete')),
-        h('div', { class: 'body' }, c.body))),
-      h('form', { style: 'margin-top:12px', onsubmit: act(async (ev) => { await api('POST', `/events/${id}/comments`, { body: ev.target.body.value }); await renderEvent(id) }) },
-        h('textarea', { name: 'body', required: true, maxlength: '2000', placeholder: 'Ask something, suggest an idea…', 'aria-label': 'Comment' }),
-        h('p', { style: 'margin-top:8px' }, h('button', { class: 'primary' }, 'Post')))),
-    e.email === me && h('p', { style: 'margin-top:32px' }, h('button', { class: 'link', onclick: act(async (ev) => {
-      if (!confirmDelete) { confirmDelete = true; ev.currentTarget.textContent = 'Tap again to delete this meetup for everyone'; return }
+    e.rsvps.length > 0 && [h('h2', {}, 'Who’s coming'), h('div', { class: 'people' }, people('yes', 'Going'), people('maybe', 'Maybe'), people('no', 'Can’t make it'))],
+    h('h2', {}, 'Comments', h('small', {}, plural(e.comments.length, 'comment', 'comments'))),
+    e.comments.map((c) => h('div', { class: 'comment' },
+      h('div', { class: 'meta' }, h('span', {}, c.email), h('span', {}, ago(c.created)),
+        c.email === me && h('button', { class: 'text', onclick: act(async () => { await api('DELETE', `/comments/${c.id}`); await renderEvent(id) }) }, 'Delete')),
+      h('div', { class: 'body' }, c.body))),
+    h('form', { style: 'margin-top:12px', onsubmit: act(async (ev) => { await api('POST', `/events/${id}/comments`, { body: ev.target.body.value }); await renderEvent(id) }) },
+      h('textarea', { name: 'body', required: true, maxlength: '2000', placeholder: 'Ask a question or pitch an idea', 'aria-label': 'Comment' }),
+      h('p', { style: 'margin-top:14px' }, h('button', {}, 'Post comment'))),
+    e.email === me && h('p', { style: 'margin-top:48px' }, h('button', { class: 'text', onclick: act(async (ev) => {
+      if (!confirmDelete) { confirmDelete = true; ev.currentTarget.textContent = 'Press again to delete this meetup for everyone'; return }
       await api('DELETE', `/events/${id}`)
       location.hash = '#/'
-    }) }, 'Delete meetup')))
+    }) }, 'Delete meetup')),
+    foot())
+  scrollTo(0, y) // re-renders after a vote or RSVP keep your place
 }
 
 async function route() {
@@ -414,10 +554,10 @@ async function route() {
     else if (view === 'new') renderNew()
     else await renderList()
   } catch (err) {
-    if (token) render(topBar(), h('p', {}, err.message), h('a', { href: '#/' }, 'Back to all meetups'))
+    if (token) render(topBar(store.get('irl_email')), h('p', { class: 'empty' }, err.message), h('a', { href: '#/' }, 'Back to all meetups'))
   }
 }
-addEventListener('hashchange', () => { route(); scrollTo(0, 0) })
+addEventListener('hashchange', () => { scrollTo(0, 0); route() })
 route()
 </script>
 </body>
