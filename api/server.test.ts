@@ -10,7 +10,7 @@ const sha = (s: string) => new Bun.CryptoHasher('sha256').update(s).digest('hex'
 const call = async (method: string, path: string, body?: unknown, token?: string) => {
   const res = await handle(new Request(`http://x${path}`, {
     method, body: body && JSON.stringify(body),
-    headers: { 'content-type': 'application/json', origin: 'https://irl.borodutch.com', ...(token && { authorization: `Bearer ${token}` }) },
+    headers: { 'content-type': 'application/json', origin: 'https://irl.webly.site', ...(token && { authorization: `Bearer ${token}` }) },
   }))
   return { status: res.status, data: await res.json().catch(() => null), cors: res.headers.get('access-control-allow-origin') }
 }
@@ -52,6 +52,6 @@ test('events: suggest, vote, rsvp, lock in, comment, host-only delete', async ()
   expect((await call('DELETE', `/comments/${ev.comments[0].id}`, undefined, host)).status).toBe(403)
   expect((await call('DELETE', `/events/${data.id}`, undefined, guest)).status).toBe(403)
   const r = await call('DELETE', `/events/${data.id}`, undefined, host)
-  expect([r.status, r.cors]).toEqual([200, 'https://irl.borodutch.com'])
+  expect([r.status, r.cors]).toEqual([200, 'https://irl.webly.site'])
   expect(db.query('SELECT count(*) n FROM options').get()).toEqual({ n: 0 })
 })
