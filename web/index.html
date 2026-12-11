@@ -98,7 +98,8 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 .add { margin-top: 12px; font-size: 14px; }
 
 /* page heads */
-.back { display: inline-block; margin-top: 24px; font-size: 14px; color: var(--soft); text-decoration: none; }
+.back { display: inline-flex; align-items: center; gap: 6px; margin-top: 24px; font-size: 14px; line-height: 20px; color: var(--soft); text-decoration: none; }
+.back svg { width: 16px; height: 16px; flex: none; }
 .back:hover { color: var(--ink); }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 40px; }
 
@@ -116,9 +117,11 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 .row {
   display: grid; grid-template-columns: 56px minmax(0, 1fr) 48px; column-gap: 16px; row-gap: 4px; align-items: center;
   grid-template-areas: "date title count" "date where count" "date wx count";
-  padding: 18px 0; border-bottom: 1px solid var(--rule); text-decoration: none; transition: background-color .12s;
+  padding: 18px 12px; margin: 0 -12px; border-radius: 6px; text-decoration: none; transition: background-color .12s;
 }
-.row:hover { background: var(--sheet); }
+/* the rule stays content-width; only the hover background bleeds past the text */
+.table > li { border-bottom: 1px solid var(--rule); padding: 4px 0; }
+.row:hover { background: var(--hair); }
 .date { grid-area: date; line-height: 1; }
 .date b { display: block; font: 850 44px/.85 "Archivo"; font-variation-settings: "wdth" 62; }
 .date span { display: block; font-size: 12px; font-weight: 650; margin-top: 8px; color: var(--soft); white-space: nowrap; }
@@ -134,7 +137,7 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 .count b { display: block; font: 850 30px/1 "Archivo"; font-variation-settings: "wdth" 62; }
 .count span { display: block; font-size: 12px; color: var(--soft); margin-top: 4px; }
 @media (min-width: 760px) {
-  .row { grid-template-columns: 72px minmax(0, 1.3fr) minmax(0, 1fr) 150px 56px; grid-template-areas: "date title where wx count"; column-gap: 24px; padding: 20px 0; }
+  .row { grid-template-columns: 72px minmax(0, 1.3fr) minmax(0, 1fr) 150px 56px; grid-template-areas: "date title where wx count"; column-gap: 24px; padding: 20px 16px; margin: 0 -16px; }
   .cell-where, .cell-wx { font-size: 15px; }
 }
 .empty { padding: 32px 0; color: var(--soft); }
@@ -277,6 +280,7 @@ const PATHS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="2.4"/>',
   pin: '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
 }
 function icon(name) {
   const t = document.createElement('template')
@@ -522,7 +526,7 @@ function renderNew() {
     h('label', { for: 'details' }, 'Details', h('small', {}, 'optional')),
     h('textarea', { id: 'details', name: 'details', maxlength: '2000', placeholder: 'What to bring, how hard the hike is, who’s buying the first round' }),
     h('div', { class: 'submit' }, h('button', { class: 'go' }, 'Create meetup'), h('a', { href: '#/', class: 'soft', style: 'font-size:14px' }, 'Cancel')))
-  render(topBar(store.get('irl_email')), h('a', { href: '#/', class: 'back' }, '← All meetups'), h('div', { class: 'head' }, h('h1', {}, 'New meetup')), form)
+  render(topBar(store.get('irl_email')), h('a', { href: '#/', class: 'back' }, icon('back'), 'All meetups'), h('div', { class: 'head' }, h('h1', {}, 'New meetup')), form)
 }
 
 function optionList(e, me, kind) {
@@ -540,13 +544,13 @@ function optionList(e, me, kind) {
       return h('div', { class: 'opt' },
         h('div', { class: 'bar', style: `transform:scaleX(${o.votes.length / most})` }),
         h('div', { class: 'what' },
-          o.id === lockedId && h('div', { class: 'locked-tag' }, h('span', { class: 'dot' }), 'Locked in by the host'),
+          o.id === lockedId && h('div', { class: 'locked-tag' }, h('span', { class: 'dot' }), 'Final pick by the host'),
           h('div', { class: 'v num' }, kind === 'time' ? fmt(o.value) : o.value),
           h('div', { class: 'meta' },
             kind === 'time' ? weather(e, o.value) : h('a', { href: mapUrl(o.value, e.city), target: '_blank', rel: 'noopener' }, ico('pin', 'Open in Maps'))),
           o.votes.length > 0 && h('div', { class: 'voters' }, o.votes.join(', ')),
           (host || o.email === me) && h('div', { class: 'tools' },
-            host && h('button', { class: 'text', onclick: reload(() => api('PATCH', `/events/${e.id}`, { [field]: o.id === lockedId ? null : o.id })) }, o.id === lockedId ? 'Unlock' : 'Lock this in'),
+            host && h('button', { class: 'text', onclick: reload(() => api('PATCH', `/events/${e.id}`, { [field]: o.id === lockedId ? null : o.id })) }, o.id === lockedId ? 'Undo final pick' : `Make this the final ${kind}`),
             o.email === me && h('button', { class: 'text', onclick: reload(() => api('DELETE', `/options/${o.id}`)) }, 'Remove'))),
         h('button', { class: 'vote num', 'aria-pressed': String(mine), 'aria-label': `${mine ? 'Remove your vote for' : 'Vote for'} ${kind === 'time' ? fmt(o.value) : o.value}, ${plural(o.votes.length, 'vote', 'votes')}`, onclick: reload(() => api('POST', `/options/${o.id}/vote`)) },
           icon('check'), String(o.votes.length)))
@@ -570,7 +574,7 @@ async function renderEvent(id) {
   const n = (s) => e.rsvps.filter((r) => r.status === s).length
   const rsvp = (status, text) => h('button', { 'aria-pressed': String(mine === status), onclick: act(async () => { await api('POST', `/events/${id}/rsvp`, { status: mine === status ? '' : status }); await renderEvent(id) }) },
     text, h('small', { class: 'num' }, String(n(status))))
-  const state = (opt) => h('span', { class: `dot ${opt?.locked ? '' : 'open'}`, title: opt?.locked ? 'Locked in by the host' : 'Leading the vote' })
+  const state = (opt) => h('span', { class: `dot ${opt?.locked ? '' : 'open'}`, title: opt?.locked ? 'Final pick by the host' : 'Most votes so far' })
   const people = (s, title) => {
     const list = e.rsvps.filter((r) => r.status === s)
     return list.length > 0 && h('div', {}, h('b', {}, `${title} · ${list.length}`), h('p', {}, list.map((r) => r.email).join(', ')))
@@ -579,7 +583,7 @@ async function renderEvent(id) {
   const y = scrollY
   render(
     topBar(me),
-    h('a', { href: '#/', class: 'back' }, '← All meetups'),
+    h('a', { href: '#/', class: 'back' }, icon('back'), 'All meetups'),
     h('div', { class: 'ev' },
       h('div', { class: 'ev-head' },
         h('h1', {}, e.title),
