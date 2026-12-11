@@ -1,8 +1,14 @@
-// IRL API (meetups anywhere in Canada): email-code sign-in, events, suggested times/places with votes, RSVPs, comments.
+// IRL API (meetups anywhere in Canada): email-code sign-in, optional names, meetups with an availability grid and
+// mapped places to vote on, RSVPs, threaded comments with mentions, email notifications and calendar invites,
+// and public share pages + images so links unfurl on X and elsewhere.
 import { Database } from 'bun:sqlite'
+import { ogImage, sharePage } from './og'
 
 const env = process.env
 const ORIGINS = (env.ORIGINS ?? 'https://irl.webly.site,http://localhost:8000').split(',')
+export const APP_URL = env.APP_URL ?? 'https://irl.webly.site'
+export const PUBLIC_URL = env.PUBLIC_URL ?? 'https://irl-api.borodutch.com'
+const SECRET = env.SECRET ?? 'dev-secret' // signs one-click mute links in emails
 const DAY = 86_400_000
 
 export const db = new Database(`${env.DATA_DIR ?? '.'}/irl.db`, { create: true, strict: true })
@@ -11,6 +17,7 @@ PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS codes (email TEXT PRIMARY KEY, hash TEXT NOT NULL, expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, created INTEGER NOT NULL,
   city TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, tz TEXT NOT NULL, time_id INTEGER, place_id INTEGER);
 CREATE TABLE IF NOT EXISTS options (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events ON DELETE CASCADE,
@@ -20,28 +27,33 @@ CREATE TABLE IF NOT EXISTS rsvps (event_id INTEGER NOT NULL REFERENCES events ON
   status TEXT NOT NULL CHECK (status IN ('yes', 'maybe', 'no')), PRIMARY KEY (event_id, email));
 CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events ON DELETE CASCADE,
   email TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mutes (event_id INTEGER NOT NULL REFERENCES events ON DELETE CASCADE, email TEXT NOT NULL, PRIMARY KEY (event_id, email));
 `)
+// Added after launch, so existing databases get them too.
+const addColumn = (table: string, column: string, type: string) => {
+  if (!db.query<{ name: string }, []>(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
+}
+addColumn('events', 'days', "TEXT NOT NULL DEFAULT '[]'") // the availability grid: dates (YYYY-MM-DD)…
+addColumn('events', 'slots', "TEXT NOT NULL DEFAULT '[]'") // …and times of day (HH:MM)
+addColumn('events', 'slug', 'TEXT') // random, for public links and share images
+addColumn('options', 'lat', 'REAL')
+addColumn('options', 'lon', 'REAL')
+addColumn('comments', 'parent_id', 'INTEGER')
+addColumn('comments', 'mentions', "TEXT NOT NULL DEFAULT '[]'")
+const newSlug = () => Buffer.from(crypto.getRandomValues(new Uint8Array(8))).toString('base64url').replace(/[-_]/g, '').slice(0, 10).toLowerCase() || newSlug()
+for (const { id } of db.query<{ id: number }, []>('SELECT id FROM events WHERE slug IS NULL').all()) db.run('UPDATE events SET slug = ? WHERE id = ?', [newSlug(), id])
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS events_slug ON events (slug)')
 
 const sha = (s: string) => new Bun.CryptoHasher('sha256').update(s).digest('hex')
+const sign = (s: string) => new Bun.CryptoHasher('sha256', SECRET).update(s).digest('base64url').slice(0, 22)
 const json = (data: unknown, status = 200) => Response.json(data, { status })
 const fail = (status: number, error: string) => json({ error }, status)
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/ // wall time in the event's city, as <input type="datetime-local"> gives it
+const DATE = /^\d{4}-\d{2}-\d{2}$/, SLOT = /^([01]\d|2[0-3]):[0-5]\d$/
+const MAX_DAYS = 31, MAX_SLOTS = 24, MAX_OPTIONS = 400
 
-async function mail(to: string, subject: string, body: string) {
-  if (!env.MAILGUN_API_KEY) return console.log(`[mail] ${to}: ${subject}`)
-  const form = new FormData()
-  form.set('from', env.MAIL_FROM ?? 'IRL <irl@mail.borodutch.com>')
-  form.set('to', to)
-  form.set('subject', subject)
-  form.set('text', body)
-  const res = await fetch(`https://api.mailgun.net/v3/${env.MAILGUN_DOMAIN ?? 'mail.borodutch.com'}/messages`, {
-    method: 'POST', body: form, headers: { Authorization: `Basic ${btoa(`api:${env.MAILGUN_API_KEY}`)}` },
-  })
-  if (!res.ok) throw new Error(`mailgun ${res.status} ${await res.text()}`)
-}
-
-// ponytail: in-memory per-IP and global send limits, reset on restart; fine for one replica
+// ponytail: in-memory send limits, reset on restart; fine for one replica
 const sends = new Map<string, number[]>()
 function overLimit(key: string, max: number, windowMs: number) {
   const now = Date.now()
@@ -50,6 +62,32 @@ function overLimit(key: string, max: number, windowMs: number) {
   sends.set(key, hits)
   return hits.length > max
 }
+
+/** Sent mails, kept when Mailgun is not configured (dev and tests). */
+export const outbox: { to: string; subject: string; text: string; ics?: string }[] = []
+async function mail(to: string, subject: string, body: string, opts: { ics?: string; method?: string; unsubscribe?: string } = {}) {
+  if (!env.MAILGUN_API_KEY) {
+    outbox.push({ to, subject, text: body, ics: opts.ics })
+    if (env.NODE_ENV !== 'test') console.log(`[mail] ${to}: ${subject}`)
+    return
+  }
+  const form = new FormData()
+  form.set('from', env.MAIL_FROM ?? 'IRL <irl@mail.borodutch.com>')
+  form.set('to', to)
+  form.set('subject', subject.replace(/[\r\n]+/g, ' '))
+  form.set('text', body)
+  if (opts.unsubscribe) {
+    form.set('h:List-Unsubscribe', `<${opts.unsubscribe}>`)
+    form.set('h:List-Unsubscribe-Post', 'List-Unsubscribe=One-Click')
+  }
+  if (opts.ics) form.append('attachment', new Blob([opts.ics], { type: `text/calendar; method=${opts.method}; charset=UTF-8` }), 'invite.ics')
+  const res = await fetch(`https://api.mailgun.net/v3/${env.MAILGUN_DOMAIN ?? 'mail.borodutch.com'}/messages`, {
+    method: 'POST', body: form, headers: { Authorization: `Basic ${btoa(`api:${env.MAILGUN_API_KEY}`)}` },
+  })
+  if (!res.ok) throw new Error(`mailgun ${res.status} ${await res.text()}`)
+}
+// Notification mail never blocks or fails a request.
+const later = (p: Promise<unknown>) => p.catch((e) => console.error('[mail]', e))
 
 async function sendCode(req: Request, body: any) {
   const email = text(body.email, 254).toLowerCase()
@@ -73,42 +111,166 @@ function verifyCode(body: any) {
     return fail(400, 'Wrong code')
   }
   db.run('DELETE FROM codes WHERE email = ?', [email])
+  db.run('INSERT OR IGNORE INTO users (email) VALUES (?)', [email])
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
   db.run('INSERT INTO sessions (hash, email, created) VALUES (?, ?, ?)', [sha(token), email, Date.now()])
-  return json({ token, email })
+  return json({ token, email, name: nameOf(email) })
 }
 
 const signedIn = (req: Request) => {
   const token = req.headers.get('authorization')?.replace(/^Bearer /, '') ?? ''
   return db.query<{ email: string }, [string, number]>('SELECT email FROM sessions WHERE hash = ? AND created > ?').get(sha(token), Date.now() - 365 * DAY)?.email
 }
+const nameOf = (email: string) => db.query<{ name: string }, [string]>('SELECT name FROM users WHERE email = ?').get(email)?.name ?? ''
+const who = (email: string) => nameOf(email) || email
+/** Display names for every email a response mentions (people without one are left out). */
+function names(emails: Iterable<string>) {
+  const out: Record<string, string> = {}
+  for (const e of new Set(emails)) { const n = nameOf(e); if (n) out[e] = n }
+  return out
+}
 
-type Ev = { id: number; title: string; details: string; email: string; created: number; city: string; lat: number; lon: number; tz: string; time_id: number | null; place_id: number | null }
-const getEvent = (id: number) => db.query<Ev, [number]>('SELECT * FROM events WHERE id = ?').get(id)
+export type Ev = { id: number; slug: string; title: string; details: string; email: string; created: number; city: string; lat: number; lon: number; tz: string
+  time_id: number | null; place_id: number | null; days: string; slots: string }
+export type Opt = { id: number; kind: 'time' | 'place'; value: string; email: string; lat: number | null; lon: number | null; votes: string[] }
+const byId = (id: number) => db.query<Ev, [number]>('SELECT * FROM events WHERE id = ?').get(id)
+export const bySlug = (slug: string) => db.query<Ev, [string]>('SELECT * FROM events WHERE slug = ?').get(slug)
+export const optionsOf = (e: Ev) => {
+  const options = db.query<Opt, [number]>('SELECT id, kind, value, email, lat, lon FROM options WHERE event_id = ? ORDER BY value').all(e.id)
+  for (const o of options) o.votes = db.query<{ email: string }, [number]>('SELECT email FROM votes WHERE option_id = ? ORDER BY rowid').all(o.id).map((v) => v.email)
+  return options
+}
+export const rsvpsOf = (e: Ev) => db.query<{ email: string; status: string }, [number]>('SELECT email, status FROM rsvps WHERE event_id = ? ORDER BY status DESC, rowid').all(e.id)
+/** The host's final pick, else the option with the most votes (earliest on a tie). */
+export function pick(e: Ev, options: Opt[], kind: 'time' | 'place') {
+  const opts = options.filter((o) => o.kind === kind)
+  const final = opts.find((o) => o.id === (kind === 'time' ? e.time_id : e.place_id))
+  if (final) return { ...final, final: true }
+  const best = opts.reduce<Opt | null>((b, o) => (o.votes.length > (b?.votes.length ?? 0) ? o : b), null)
+  return best ? { ...best, final: false } : null
+}
 
 // ponytail: a few queries per event, fine for a friend group; one joined query if this ever lists hundreds
-function full(e: Ev, withComments: boolean) {
-  const options = db.query<any, [number]>('SELECT id, kind, value, email FROM options WHERE event_id = ? ORDER BY value').all(e.id)
-  for (const o of options) o.votes = db.query<{ email: string }, [number]>('SELECT email FROM votes WHERE option_id = ?').all(o.id).map((v) => v.email)
+function full(e: Ev, me: string, withComments: boolean) {
+  const options = optionsOf(e), rsvps = rsvpsOf(e)
+  const comments = withComments ? db.query<any, [number]>('SELECT id, email, body, created, parent_id, mentions FROM comments WHERE event_id = ? ORDER BY id').all(e.id).map((c) => ({ ...c, mentions: JSON.parse(c.mentions) })) : undefined
   return {
-    ...e, options,
-    rsvps: db.query<any, [number]>('SELECT email, status FROM rsvps WHERE event_id = ? ORDER BY status DESC, email').all(e.id),
-    comments: withComments ? db.query<any, [number]>('SELECT id, email, body, created FROM comments WHERE event_id = ? ORDER BY id').all(e.id) : undefined,
+    ...e, days: JSON.parse(e.days), slots: JSON.parse(e.slots), options, rsvps, comments,
+    muted: !!db.query('SELECT 1 FROM mutes WHERE event_id = ? AND email = ?').get(e.id, me),
+  }
+}
+/** Everyone taking part: host, RSVPs, voters, commenters. Mentions and notifications stay inside this set. */
+function people(e: Ev) {
+  const set = new Set([e.email])
+  for (const r of rsvpsOf(e)) set.add(r.email)
+  for (const r of db.query<{ email: string }, [number, number]>('SELECT email FROM comments WHERE event_id = ? UNION SELECT v.email FROM votes v JOIN options o ON o.id = v.option_id WHERE o.event_id = ?').all(e.id, e.id)) set.add(r.email)
+  return set
+}
+
+// A time is one cell of the availability grid; a place is a label with optional map coordinates.
+// Suggesting (or ticking an empty grid cell) counts as your vote.
+function addOption(eventId: number, kind: unknown, raw: unknown, email: string, coords?: { lat?: unknown; lon?: unknown }) {
+  const value = text(raw, 200)
+  if ((kind !== 'time' && kind !== 'place') || !value || (kind === 'time' && !TIME.test(value))) return 'That isn’t a valid suggestion'
+  const lat = Number(coords?.lat), lon = Number(coords?.lon)
+  const pin = kind === 'place' && coords?.lat != null && coords?.lon != null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? [lat, lon] : [null, null]
+  const count = db.query<{ n: number }, [number]>('SELECT count(*) n FROM options WHERE event_id = ?').get(eventId)!.n
+  if (count >= MAX_OPTIONS) return 'This meetup has too many options already'
+  db.run('INSERT OR IGNORE INTO options (event_id, kind, value, email, created, lat, lon) VALUES (?, ?, ?, ?, ?, ?, ?)', [eventId, kind, value, email, Date.now(), ...pin])
+  const id = db.query<{ id: number }, [number, string, string]>('SELECT id FROM options WHERE event_id = ? AND kind = ? AND value = ?').get(eventId, kind, value)!.id
+  db.run('INSERT OR IGNORE INTO votes (option_id, email) VALUES (?, ?)', [id, email])
+}
+// The grid's axes: sorted, unique, capped.
+const axis = (list: unknown, re: RegExp, max: number) => [...new Set([list ?? []].flat().filter((v): v is string => typeof v === 'string' && re.test(v)))].sort().slice(0, max)
+
+// ---- email: notifications, invites, one-click mute ----
+export const eventUrl = (e: Ev) => `${APP_URL}/e/${e.slug}`
+const muteUrl = (e: Ev, email: string) => `${PUBLIC_URL}/mute?e=${e.slug}&u=${encodeURIComponent(email)}&t=${sign(`${e.slug}|${email}`)}`
+const muted = (e: Ev, email: string) => !!db.query('SELECT 1 FROM mutes WHERE event_id = ? AND email = ?').get(e.id, email)
+const footer = (e: Ev, email: string) => `\n\n${eventUrl(e)}\n\nStop emails about this meetup: ${muteUrl(e, email)}`
+/** Sends unless the person muted the meetup, and caps how much one meetup can send in an hour. */
+function notify(e: Ev, to: string, subject: string, body: string, ics?: { text: string; method: string }) {
+  if (muted(e, to) || overLimit(`event:${e.id}`, 150, 3_600_000)) return
+  later(mail(to, subject, body + footer(e, to), { ics: ics?.text, method: ics?.method, unsubscribe: muteUrl(e, to) }))
+}
+
+export const fmtTime = (v: string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) =>
+  new Date(`${v}:00Z`).toLocaleString('en-CA', { ...opts, timeZone: 'UTC' }) // wall time stays wall time
+
+// iCalendar text: escape, fold at 75 octets (RFC 5545).
+const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/[;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, '\\n')
+const fold = (line: string) => {
+  const bytes = new TextEncoder().encode(line)
+  if (bytes.length <= 75) return line
+  const parts: string[] = []
+  let cur = ''
+  for (const ch of line) {
+    if (new TextEncoder().encode(cur + ch).length > (parts.length ? 74 : 75)) { parts.push(cur); cur = '' }
+    cur += ch
+  }
+  return [...parts, cur].join('\r\n ')
+}
+/**
+ * A calendar invite (METHOD:REQUEST) or cancellation for one attendee. Times are written as wall time in the city's
+ * IANA zone so each calendar resolves the offset with its own, current tz data (the server's can be older).
+ * ponytail: no VTIMEZONE block and a fixed 2-hour length; add both if a calendar app mis-reads it
+ */
+export function ics(e: Ev, time: string, place: Opt | null, email: string, status: string | null, cancel: boolean) {
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')
+  const wall = (v: string) => v.replace(/[-:]/g, '') + '00'
+  const end = new Date(new Date(`${time}:00Z`).getTime() + 2 * 3_600_000).toISOString().slice(0, 16)
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//IRL//irl.webly.site//EN', `METHOD:${cancel ? 'CANCEL' : 'REQUEST'}`, 'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT', `UID:irl-${e.slug}@irl.webly.site`, `SEQUENCE:${Math.floor(Date.now() / 1000)}`, `DTSTAMP:${stamp(new Date())}`,
+    `DTSTART;TZID=${e.tz}:${wall(time)}`, `DTEND;TZID=${e.tz}:${wall(end)}`,
+    `SUMMARY:${icsText(e.title)}`, `LOCATION:${icsText(place ? `${place.value}, ${e.city}` : e.city)}`,
+    ...(place?.lat != null ? [`GEO:${place.lat};${place.lon}`] : []),
+    `DESCRIPTION:${icsText(`${e.details}\n\n${eventUrl(e)}`.trim())}`, `URL:${eventUrl(e)}`,
+    'ORGANIZER;CN=IRL:mailto:irl@mail.borodutch.com',
+    `ATTENDEE;CN="${who(email).replace(/["\r\n]/g, '')}";ROLE=REQ-PARTICIPANT;PARTSTAT=${status === 'maybe' ? 'TENTATIVE' : 'ACCEPTED'};RSVP=FALSE:mailto:${email}`,
+    `STATUS:${cancel ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT', 'END:VCALENDAR',
+  ]
+  return lines.map(fold).join('\r\n') + '\r\n'
+}
+/** Puts the final time in (or takes it out of) the calendars of the given people, or everyone who is going or maybe. */
+function sendInvites(e: Ev, only?: string[], cancel = false) {
+  const options = optionsOf(e)
+  const time = options.find((o) => o.id === e.time_id)
+  if (!time) return
+  const place = options.find((o) => o.id === e.place_id) ?? null
+  const status = new Map(rsvpsOf(e).map((r) => [r.email, r.status]))
+  for (const email of only ?? [...status.keys()].filter((k) => status.get(k) !== 'no')) {
+    const st = status.get(email) ?? null, off = cancel || st !== 'yes' && st !== 'maybe'
+    const when = fmtTime(time.value), where = place ? `${place.value}, ${e.city}` : e.city
+    notify(e, email, off ? `Cancelled: ${e.title}` : `Invitation: ${e.title}, ${when}`,
+      off ? `${e.title} on ${when} is off your calendar.` : `${e.title} is on ${when} at ${where}. The invite is attached, so it lands in your calendar.`,
+      { text: ics(e, time.value, place, email, st, off), method: off ? 'CANCEL' : 'REQUEST' })
   }
 }
 
-function addOption(eventId: number, kind: unknown, raw: unknown, email: string) {
-  const value = text(raw, 200)
-  if ((kind !== 'time' && kind !== 'place') || !value || (kind === 'time' && !TIME.test(value))) return
-  db.run('INSERT OR IGNORE INTO options (event_id, kind, value, email, created) VALUES (?, ?, ?, ?, ?)', [eventId, kind, value, email, Date.now()])
-  const id = db.query<{ id: number }, [number, string, string]>('SELECT id FROM options WHERE event_id = ? AND kind = ? AND value = ?').get(eventId, kind, value)!.id
-  db.run('INSERT OR IGNORE INTO votes (option_id, email) VALUES (?, ?)', [id, email]) // suggesting counts as your vote
+function mute(e: Ev, email: string, on: boolean) {
+  if (on) db.run('INSERT OR IGNORE INTO mutes (event_id, email) VALUES (?, ?)', [e.id, email])
+  else db.run('DELETE FROM mutes WHERE event_id = ? AND email = ?', [e.id, email])
 }
 
 async function route(req: Request): Promise<Response> {
-  const { pathname } = new URL(req.url)
+  const url = new URL(req.url)
+  const { pathname } = url
   const m = req.method
   if (pathname === '/health') return new Response('ok')
+  if (pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } })
+  // public: share pages and images (no emails, only what a link preview shows)
+  const share = pathname.match(/^\/e\/([a-z0-9]+)$/)
+  if (m === 'GET' && share) return sharePage(share[1])
+  const og = pathname.match(/^\/og\/([a-z0-9]+)\.png$/)
+  if (m === 'GET' && og) return ogImage(og[1])
+  if (pathname === '/mute' && (m === 'GET' || m === 'POST')) { // one-click from an email (List-Unsubscribe-Post sends POST)
+    const e = bySlug(url.searchParams.get('e') ?? ''), u = url.searchParams.get('u') ?? ''
+    if (!e || sign(`${e.slug}|${u}`) !== url.searchParams.get('t')) return new Response('This link doesn’t work any more.', { status: 400 })
+    mute(e, u, true)
+    return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Emails off</title><body style="font:18px/1.5 system-ui;max-width:32em;margin:15vh auto;padding:0 20px"><p>You won’t get emails about this meetup any more. You can turn them back on from the meetup page.</p><p><a href="${eventUrl(e)}">Open the meetup</a></p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+  }
+
   const body: any = m === 'POST' || m === 'PATCH' ? await req.json().catch(() => ({})) : {}
   if (m === 'POST' && pathname === '/auth/code') return sendCode(req, body)
   if (m === 'POST' && pathname === '/auth/verify') return verifyCode(body)
@@ -119,8 +281,13 @@ async function route(req: Request): Promise<Response> {
     db.run('DELETE FROM sessions WHERE hash = ?', [sha(req.headers.get('authorization')!.replace(/^Bearer /, ''))])
     return json({ ok: true })
   }
+  if (pathname === '/me') {
+    if (m === 'PATCH') db.run('INSERT INTO users (email, name) VALUES (?, ?) ON CONFLICT (email) DO UPDATE SET name = excluded.name', [me, text(body.name, 60)])
+    return json({ email: me, name: nameOf(me) })
+  }
   if (m === 'GET' && pathname === '/events') {
-    return json({ me, events: db.query<Ev, []>('SELECT * FROM events ORDER BY id DESC').all().map((e) => full(e, false)) })
+    const events = db.query<Ev, []>('SELECT * FROM events ORDER BY id DESC').all().map((e) => full(e, me, false))
+    return json({ me, name: nameOf(me), events, names: names(events.flatMap((e) => [e.email, ...e.rsvps.map((r) => r.email)])) })
   }
   if (m === 'POST' && pathname === '/events') {
     const title = text(body.title, 120)
@@ -128,45 +295,87 @@ async function route(req: Request): Promise<Response> {
     const city = text(body.city, 120), lat = Number(body.lat), lon = Number(body.lon), tz = text(body.tz, 64)
     // the city comes from Open-Meteo's geocoder in the browser; only its weather and timezone depend on it
     if (!city || !(lat > 41 && lat < 84 && lon > -142 && lon < -52) || !/^America\/[A-Za-z_/]+$/.test(tz)) return fail(400, 'Pick a city in Canada')
-    const id = Number(db.run('INSERT INTO events (title, details, email, created, city, lat, lon, tz) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [title, text(body.details, 2000), me, Date.now(), city, lat, lon, tz]).lastInsertRowid)
+    const days = JSON.stringify(axis(body.days, DATE, MAX_DAYS)), slots = JSON.stringify(axis(body.slots, SLOT, MAX_SLOTS))
+    const slug = newSlug()
+    const id = Number(db.run('INSERT INTO events (title, details, email, created, city, lat, lon, tz, days, slots, slug) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [title, text(body.details, 2000), me, Date.now(), city, lat, lon, tz, days, slots, slug]).lastInsertRowid)
     for (const t of [body.times ?? []].flat().slice(0, 20)) addOption(id, 'time', t, me)
-    for (const p of [body.places ?? []].flat().slice(0, 20)) addOption(id, 'place', p, me)
+    for (const p of [body.places ?? []].flat().slice(0, 20)) addOption(id, 'place', typeof p === 'object' ? p?.value : p, me, typeof p === 'object' ? p : undefined)
     db.run('INSERT INTO rsvps (event_id, email, status) VALUES (?, ?, ?)', [id, me, 'yes'])
-    return json({ id })
+    return json({ id, slug })
   }
 
-  const [, kind, rawId, action] = pathname.split('/')
-  const id = Number(rawId)
+  const [, kind, key, action] = pathname.split('/')
+  const id = Number(key)
   if (kind === 'events') {
-    const e = getEvent(id)
-    if (!e) return fail(404, 'No such event')
-    if (m === 'GET' && !action) return json({ me, event: full(e, true) })
+    const e = /^\d+$/.test(key) ? byId(id) : bySlug(key) // old links use ids, new ones slugs
+    if (!e) return fail(404, 'No such meetup')
+    if (m === 'GET' && !action) {
+      const event = full(e, me, true)
+      return json({ me, name: nameOf(me), event, names: names([...people(e), me]) })
+    }
     if (m === 'DELETE' && !action) {
       if (e.email !== me) return fail(403, 'Only the host can delete this')
-      db.run('DELETE FROM events WHERE id = ?', [id])
+      sendInvites(e, undefined, true)
+      db.run('DELETE FROM events WHERE id = ?', [e.id])
       return json({ ok: true })
     }
-    if (m === 'PATCH' && !action) { // host locks in the time and place (null unlocks)
-      if (e.email !== me) return fail(403, 'Only the host can lock this in')
-      const own = (v: unknown, k: string) => (v == null ? null : db.query<{ id: number }, [number, number, string]>('SELECT id FROM options WHERE id = ? AND event_id = ? AND kind = ?').get(Number(v), id, k)?.id ?? null)
-      if ('time_id' in body) db.run('UPDATE events SET time_id = ? WHERE id = ?', [own(body.time_id, 'time'), id])
-      if ('place_id' in body) db.run('UPDATE events SET place_id = ? WHERE id = ?', [own(body.place_id, 'place'), id])
+    if (m === 'PATCH' && !action) { // host picks the final time and place (null undoes it)
+      if (e.email !== me) return fail(403, 'Only the host can pick the final time and place')
+      const own = (v: unknown, k: string) => (v == null ? null : db.query<{ id: number }, [number, number, string]>('SELECT id FROM options WHERE id = ? AND event_id = ? AND kind = ?').get(Number(v), e.id, k)?.id ?? null)
+      if (e.time_id && 'time_id' in body && body.time_id == null) sendInvites(e, undefined, true) // back to voting: take it off calendars
+      if ('time_id' in body) db.run('UPDATE events SET time_id = ? WHERE id = ?', [own(body.time_id, 'time'), e.id])
+      if ('place_id' in body) db.run('UPDATE events SET place_id = ? WHERE id = ?', [own(body.place_id, 'place'), e.id])
+      const next = byId(e.id)!
+      if (next.time_id && (next.time_id !== e.time_id || next.place_id !== e.place_id)) sendInvites(next) // new or moved: (re)send
       return json({ ok: true })
     }
     if (m === 'POST' && action === 'options') {
-      addOption(id, body.kind, body.value, me)
+      const error = addOption(e.id, body.kind, body.value, me, body)
+      return error ? fail(400, error) : json({ ok: true })
+    }
+    if (m === 'POST' && action === 'axes') { // anyone can add a day or a time of day to the grid; the host can take one out
+      const days: string[] = JSON.parse(e.days), slots: string[] = JSON.parse(e.slots)
+      const remove = body.remove === true
+      if (remove && e.email !== me) return fail(403, 'Only the host can remove a day or time')
+      const edit = (list: string[], v: unknown, re: RegExp, max: number) => (remove ? list.filter((x) => x !== v) : axis([...list, v], re, max))
+      const nextDays = body.day == null ? days : edit(days, body.day, DATE, MAX_DAYS)
+      const nextSlots = body.slot == null ? slots : edit(slots, body.slot, SLOT, MAX_SLOTS)
+      if (!remove && nextDays.length === days.length && nextSlots.length === slots.length) return fail(400, days.length >= MAX_DAYS || slots.length >= MAX_SLOTS ? 'The grid is full' : 'Already there, or not a valid day or time')
+      db.run('UPDATE events SET days = ?, slots = ? WHERE id = ?', [JSON.stringify(nextDays), JSON.stringify(nextSlots), e.id])
       return json({ ok: true })
     }
     if (m === 'POST' && action === 'rsvp') {
-      if (!['yes', 'maybe', 'no'].includes(body.status)) db.run('DELETE FROM rsvps WHERE event_id = ? AND email = ?', [id, me])
-      else db.run('INSERT OR REPLACE INTO rsvps (event_id, email, status) VALUES (?, ?, ?)', [id, me, body.status])
+      const before = db.query<{ status: string }, [number, string]>('SELECT status FROM rsvps WHERE event_id = ? AND email = ?').get(e.id, me)?.status
+      const status = ['yes', 'maybe', 'no'].includes(body.status) ? body.status : null
+      if (!status) db.run('DELETE FROM rsvps WHERE event_id = ? AND email = ?', [e.id, me])
+      else db.run('INSERT OR REPLACE INTO rsvps (event_id, email, status) VALUES (?, ?, ?)', [e.id, me, status])
+      const was = before === 'yes' || before === 'maybe', is = status === 'yes' || status === 'maybe'
+      if (is && before !== status) sendInvites(e, [me]) // joined (or yes ↔ maybe): send the invite
+      else if (was && !is) sendInvites(e, [me], true) // left: take it off their calendar
+      return json({ ok: true })
+    }
+    if (m === 'POST' && action === 'mute') {
+      mute(e, me, body.muted !== false)
       return json({ ok: true })
     }
     if (m === 'POST' && action === 'comments') {
       const c = text(body.body, 2000)
       if (!c) return fail(400, 'Write something first')
-      db.run('INSERT INTO comments (event_id, email, body, created) VALUES (?, ?, ?, ?)', [id, me, c, Date.now()])
+      const parent = body.parent_id == null ? null : db.query<{ id: number; email: string; parent_id: number | null }, [number, number]>('SELECT id, email, parent_id FROM comments WHERE id = ? AND event_id = ?').get(Number(body.parent_id), e.id)
+      if (body.parent_id != null && !parent) return fail(400, 'That comment is gone')
+      const inside = people(e)
+      const mentions = [...new Set([body.mentions ?? []].flat())].filter((x): x is string => typeof x === 'string' && inside.has(x) && x !== me).slice(0, 20)
+      const threadRoot = parent ? (parent.parent_id ?? parent.id) : null // replies stay one level deep
+      db.run('INSERT INTO comments (event_id, email, body, created, parent_id, mentions) VALUES (?, ?, ?, ?, ?, ?)', [e.id, me, c, Date.now(), threadRoot, JSON.stringify(mentions)])
+      // email: everyone going or maybe, the host, the people mentioned and whoever was replied to
+      const to = new Set([e.email, ...mentions, ...(parent ? [parent.email] : [])])
+      for (const r of rsvpsOf(e)) if (r.status !== 'no') to.add(r.email)
+      to.delete(me)
+      for (const email of [...to].slice(0, 60)) {
+        const why = mentions.includes(email) ? `${who(me)} mentioned you` : parent?.email === email ? `${who(me)} replied to you` : `${who(me)} commented`
+        notify(e, email, `${why} on ${e.title}`, `${why} on ${e.title}:\n\n${c}`)
+      }
       return json({ ok: true })
     }
   }
@@ -176,8 +385,16 @@ async function route(req: Request): Promise<Response> {
     if (!had) db.run('INSERT INTO votes (option_id, email) VALUES (?, ?)', [id, me])
     return json({ ok: true })
   }
-  if ((kind === 'options' || kind === 'comments') && m === 'DELETE' && !action) {
-    const gone = db.run(`DELETE FROM ${kind} WHERE id = ? AND email = ?`, [id, me]).changes
+  if (kind === 'options' && m === 'DELETE' && !action) { // only places you suggested, and never the final pick (times are grid cells: untick instead)
+    const o = db.query<{ email: string; kind: string; event_id: number }, [number]>('SELECT email, kind, event_id FROM options WHERE id = ?').get(id)
+    if (!o || o.email !== me || o.kind !== 'place') return fail(403, 'You can only remove places you suggested')
+    if (byId(o.event_id)?.place_id === id) return fail(400, 'This is the final place; the host has to undo that first')
+    db.run('DELETE FROM options WHERE id = ?', [id])
+    return json({ ok: true })
+  }
+  if (kind === 'comments' && m === 'DELETE' && !action) {
+    const gone = db.run('DELETE FROM comments WHERE id = ? AND email = ?', [id, me]).changes
+    if (gone) db.run('UPDATE comments SET parent_id = NULL WHERE parent_id = ?', [id]) // its replies stay, as top-level comments
     return gone ? json({ ok: true }) : fail(403, 'You can only delete your own')
   }
   return fail(404, 'Not found')
@@ -196,7 +413,7 @@ export async function handle(req: Request) {
     res = fail(500, 'Something broke, try again')
   }
   for (const [k, v] of Object.entries(cors)) res.headers.set(k, v)
-  res.headers.set('cache-control', 'no-store')
+  if (!res.headers.has('cache-control')) res.headers.set('cache-control', 'no-store')
   return res
 }
 

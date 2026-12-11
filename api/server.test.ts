@@ -10,7 +10,7 @@ const sha = (s: string) => new Bun.CryptoHasher('sha256').update(s).digest('hex'
 const call = async (method: string, path: string, body?: unknown, token?: string) => {
   const res = await handle(new Request(`http://x${path}`, {
     method, body: body && JSON.stringify(body),
-    headers: { 'content-type': 'application/json', origin: 'https://irl.webly.site', ...(token && { authorization: `Bearer ${token}` }) },
+    headers: { 'content-type': 'application/json', origin: 'https://irl.webly.site', 'cf-connecting-ip': `10.0.0.${Math.floor(Math.random() * 250)}`, ...(token && { authorization: `Bearer ${token}` }) },
   }))
   return { status: res.status, data: await res.json().catch(() => null), cors: res.headers.get('access-control-allow-origin') }
 }
@@ -54,4 +54,95 @@ test('events: suggest, vote, rsvp, lock in, comment, host-only delete', async ()
   const r = await call('DELETE', `/events/${data.id}`, undefined, host)
   expect([r.status, r.cors]).toEqual([200, 'https://irl.webly.site'])
   expect(db.query('SELECT count(*) n FROM options').get()).toEqual({ n: 0 })
+})
+
+test('old events (from before the grid) keep their votes and still work', async () => {
+  const host = await signIn('old@x.co')
+  // the shape the first version wrote: no days/slots/slug columns filled, plain time options
+  const id = Number(db.run("INSERT INTO events (title, email, created, city, lat, lon, tz) VALUES ('Old', 'old@x.co', 0, 'Vancouver', 49.25, -123.12, 'America/Vancouver')").lastInsertRowid)
+  db.run("INSERT INTO options (event_id, kind, value, email, created) VALUES (?, 'time', '2030-02-01T18:00', 'old@x.co', 0)", [id])
+  db.run("INSERT INTO votes (option_id, email) SELECT id, 'old@x.co' FROM options WHERE event_id = ?", [id])
+  const ev = (await call('GET', `/events/${id}`, undefined, host)).data.event
+  expect([ev.days, ev.slots, ev.options[0].votes]).toEqual([[], [], ['old@x.co']])
+  expect((await call('GET', `/events/${id}`, undefined, host)).status).toBe(200)
+})
+
+test('names, slugs, the grid, places on the map, final pick rules', async () => {
+  const host = await signIn('h2@x.co'), guest = await signIn('g2@x.co')
+  expect((await call('PATCH', '/me', { name: '  Nikita  ' }, host)).data).toEqual({ email: 'h2@x.co', name: 'Nikita' })
+  const { data } = await call('POST', '/events', { title: 'Hike', city: 'Squamish', lat: 49.7, lon: -123.15, tz: 'America/Vancouver',
+    days: ['2030-03-02', '2030-03-01', 'nope', '2030-03-01'], slots: ['10:00', '25:00'], places: [{ value: 'Stawamus Chief', lat: 49.68, lon: -123.15 }, 'Trailhead'] }, host)
+  expect(data.slug).toMatch(/^[a-z0-9]{6,10}$/)
+  let r = await call('GET', `/events/${data.slug}`, undefined, guest)
+  expect([r.data.event.days, r.data.event.slots, r.data.names['h2@x.co']]).toEqual([['2030-03-01', '2030-03-02'], ['10:00'], 'Nikita'])
+  const chief = r.data.event.options.find((o: any) => o.value === 'Stawamus Chief')
+  expect([chief.lat, chief.lon]).toEqual([49.68, -123.15])
+  expect((await call('POST', `/events/${data.id}/axes`, { slot: '18:30' }, guest)).status).toBe(200)
+  expect((await call('POST', `/events/${data.id}/axes`, { slot: '18:30', remove: true }, guest)).status).toBe(403)
+  expect((await call('POST', `/events/${data.id}/options`, { kind: 'time', value: '2030-03-01T18:30' }, guest)).status).toBe(200) // ticking a cell
+  r = await call('GET', `/events/${data.id}`, undefined, guest)
+  expect(r.data.event.slots).toEqual(['10:00', '18:30'])
+  await call('PATCH', `/events/${data.id}`, { place_id: chief.id }, host)
+  expect((await call('DELETE', `/options/${chief.id}`, undefined, host)).status).toBe(400) // the final place stays
+  const time = r.data.event.options.find((o: any) => o.kind === 'time')
+  expect((await call('DELETE', `/options/${time.id}`, undefined, guest)).status).toBe(403) // times are unticked, not deleted
+})
+
+test('invites, comment emails, replies, mentions, mute', async () => {
+  const { outbox } = await import('./server')
+  const host = await signIn('h3@x.co'), guest = await signIn('g3@x.co'), other = await signIn('o3@x.co')
+  const { data } = await call('POST', '/events', { title: 'Dinner; with friends', city: 'Toronto', lat: 43.65, lon: -79.38, tz: 'America/Toronto', times: ['2030-04-05T19:00'] }, host)
+  await call('POST', `/events/${data.id}/rsvp`, { status: 'yes' }, guest)
+  const ev = (await call('GET', `/events/${data.id}`, undefined, host)).data.event
+  outbox.length = 0
+  await call('PATCH', `/events/${data.id}`, { time_id: ev.options[0].id }, host) // final time: everyone going gets an invite
+  expect(outbox.map((m) => m.to).sort()).toEqual(['g3@x.co', 'h3@x.co'])
+  const invite = outbox[0].ics!
+  expect(invite).toContain('METHOD:REQUEST')
+  expect(invite).toContain('DTSTART;TZID=America/Toronto:20300405T190000')
+  expect(invite).toContain('DTEND;TZID=America/Toronto:20300405T210000')
+  expect(invite).toContain('SUMMARY:Dinner\\; with friends')
+  outbox.length = 0
+  await call('POST', `/events/${data.id}/rsvp`, { status: 'maybe' }, other) // joining after the pick
+  expect([outbox.length, outbox[0]?.to, outbox[0]?.ics?.includes('PARTSTAT=TENTATIVE')]).toEqual([1, 'o3@x.co', true])
+  outbox.length = 0
+  await call('POST', `/events/${data.id}/rsvp`, { status: 'no' }, other) // leaving: cancel
+  expect([outbox.length, outbox[0]?.ics?.includes('METHOD:CANCEL')]).toEqual([1, true])
+
+  outbox.length = 0
+  await call('POST', `/events/${data.id}/comments`, { body: 'what time do we meet?' }, guest)
+  expect(outbox.map((m) => m.to)).toEqual(['h3@x.co']) // host (going) yes; guest wrote it; other said no
+  const first = (await call('GET', `/events/${data.id}`, undefined, host)).data.event.comments[0]
+  outbox.length = 0
+  expect((await call('POST', `/events/${data.id}/mute`, { muted: true }, host)).status).toBe(200)
+  await call('POST', `/events/${data.id}/comments`, { body: '@o3 you coming?', parent_id: first.id, mentions: ['o3@x.co', 'stranger@x.co'] }, guest)
+  expect(outbox.map((m) => m.to)).toEqual(['o3@x.co']) // muted host gets nothing, the mention does
+  expect(outbox[0].subject).toContain('mentioned you')
+  const mute = outbox[0].text.match(/https:\/\/\S+\/mute\?\S+/)![0].replace(/^https:\/\/[^/]+/, '')
+  let res = await handle(new Request(`http://x${mute}`))
+  expect(res.status).toBe(200)
+  res = await handle(new Request(`http://x${mute.replace(/t=[^&]+/, 't=forged')}`))
+  expect(res.status).toBe(400)
+  const reply = (await call('GET', `/events/${data.id}`, undefined, other)).data.event
+  expect([reply.muted, reply.comments[1].parent_id, reply.comments[1].mentions]).toEqual([true, first.id, ['o3@x.co']])
+
+  outbox.length = 0
+  await call('POST', `/events/${data.id}/mute`, { muted: false }, host)
+  await call('DELETE', `/events/${data.id}`, undefined, host) // gone: off everyone's calendar
+  expect(outbox.map((m) => m.to).sort()).toEqual(['g3@x.co', 'h3@x.co'])
+  expect(outbox.every((m) => m.ics?.includes('STATUS:CANCELLED'))).toBe(true)
+})
+
+test('public share page and card show no emails', async () => {
+  const host = await signIn('h4@x.co')
+  const { data } = await call('POST', '/events', { title: 'Climbing', city: 'Calgary', lat: 51.05, lon: -114.07, tz: 'America/Edmonton' }, host)
+  const page = await handle(new Request(`http://x/e/${data.slug}`))
+  const html = await page.text()
+  expect(page.status).toBe(200)
+  expect(html).toContain('<meta name="twitter:card" content="summary_large_image">')
+  expect(html).toContain(`/og/${data.slug}.png?v=`)
+  expect(html).not.toContain('h4@x.co')
+  const png = await handle(new Request(`http://x/og/${data.slug}.png`))
+  expect([png.status, png.headers.get('content-type')]).toEqual([200, 'image/png'])
+  expect((await handle(new Request('http://x/e/nosuch'))).status).toBe(404)
 })
