@@ -316,6 +316,8 @@ h3 { font: 750 14px/1.2 "Archivo"; margin: 0 0 4px; color: var(--soft); }
 .reply-box:empty { display: none; }
 .reply-box { padding-bottom: 16px; }
 .comment .tools { display: flex; gap: 16px; font-size: 13px; margin-top: 8px; }
+.ext { overflow-wrap: anywhere; }
+.ext svg { width: 14px; height: 14px; margin-left: 3px; vertical-align: -2px; }
 .mention { font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--signal) 14%, transparent); border-radius: 3px; padding: 0 2px; }
 .compose-foot { display: flex; gap: 16px; align-items: center; }
 .mentions { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; box-shadow: 0 8px 24px rgb(0 0 0 / .12); }
@@ -513,6 +515,7 @@ const PATHS = {
   x: '<path d="M7 7l10 10M17 7L7 17"/>',
   reply: '<path d="M9 7l-5 5 5 5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  out: '<path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
 }
 function icon(name) {
@@ -664,6 +667,13 @@ function directions(place, e) {
   ].map(([name, href]) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener' }, name))
 }
 
+/** "https://www.alltrails.com/trail/canada/british-columbia/lynn-loop" → "alltrails.com/trail/canada/british-colum…" */
+const short = (url) => {
+  try {
+    const u = new URL(url), rest = (u.pathname + u.search).replace(/\/$/, '')
+    return u.hostname.replace(/^www\./, '') + (rest.length > 28 ? rest.slice(0, 27) + '…' : rest)
+  } catch { return url }
+}
 // Links and @mentions inside what people write, still as text nodes.
 function rich(text, mentions = []) {
   const labels = mentions.map((m) => `@${NAMES[m] || m}`).sort((a, b) => b.length - a.length)
@@ -673,7 +683,7 @@ function rich(text, mentions = []) {
   let last = 0
   for (const m of text.matchAll(re)) {
     out.push(text.slice(last, m.index))
-    out.push(m[1] ? h('a', { href: m[1], target: '_blank', rel: 'noopener nofollow' }, m[1]) : h('b', { class: 'mention' }, m[2]))
+    out.push(m[1] ? h('a', { class: 'ext', href: m[1], target: '_blank', rel: 'noopener nofollow', title: m[1] }, short(m[1]), icon('out')) : h('b', { class: 'mention' }, m[2]))
     last = m.index + m[0].length
   }
   out.push(text.slice(last))
