@@ -62,9 +62,12 @@ test('old events (from before the grid) keep their votes and still work', async 
   const id = Number(db.run("INSERT INTO events (title, email, created, city, lat, lon, tz) VALUES ('Old', 'old@x.co', 0, 'Vancouver', 49.25, -123.12, 'America/Vancouver')").lastInsertRowid)
   db.run("INSERT INTO options (event_id, kind, value, email, created) VALUES (?, 'time', '2030-02-01T18:00', 'old@x.co', 0)", [id])
   db.run("INSERT INTO votes (option_id, email) SELECT id, 'old@x.co' FROM options WHERE event_id = ?", [id])
-  const ev = (await call('GET', `/events/${id}`, undefined, host)).data.event
-  expect([ev.days, ev.slots, ev.options[0].votes]).toEqual([[], [], ['old@x.co']])
-  expect((await call('GET', `/events/${id}`, undefined, host)).status).toBe(200)
+  db.run("INSERT INTO options (event_id, kind, value, email, created) VALUES (?, 'time', '2030-02-03T19:30', 'old@x.co', 0)", [id])
+  const fresh = await import(`./server?again`) // a restart runs the migration
+  const ev = fresh.db.query<any, [number]>('SELECT days, slots FROM events WHERE id = ?').get(id)
+  expect([JSON.parse(ev.days), JSON.parse(ev.slots)]).toEqual([['2030-02-01', '2030-02-03'], ['18:00', '19:30']])
+  const got = (await call('GET', `/events/${id}`, undefined, host)).data.event
+  expect(got.options.find((o: any) => o.value === '2030-02-01T18:00').votes).toEqual(['old@x.co'])
 })
 
 test('names, slugs, the grid, places on the map, final pick rules', async () => {
@@ -119,9 +122,11 @@ test('invites, comment emails, replies, mentions, mute', async () => {
   expect(outbox.map((m) => m.to)).toEqual(['o3@x.co']) // muted host gets nothing, the mention does
   expect(outbox[0].subject).toContain('mentioned you')
   const mute = outbox[0].text.match(/https:\/\/\S+\/mute\?\S+/)![0].replace(/^https:\/\/[^/]+/, '')
-  let res = await handle(new Request(`http://x${mute}`))
+  let res = await handle(new Request(`http://x${mute}`)) // opening the link only asks
+  expect([res.status, db.query('SELECT count(*) n FROM mutes WHERE email = ?').get('o3@x.co')]).toEqual([200, { n: 0 }])
+  res = await handle(new Request(`http://x${mute}`, { method: 'POST' }))
   expect(res.status).toBe(200)
-  res = await handle(new Request(`http://x${mute.replace(/t=[^&]+/, 't=forged')}`))
+  res = await handle(new Request(`http://x${mute.replace(/t=[^&]+/, 't=forged')}`, { method: 'POST' }))
   expect(res.status).toBe(400)
   const reply = (await call('GET', `/events/${data.id}`, undefined, other)).data.event
   expect([reply.muted, reply.comments[1].parent_id, reply.comments[1].mentions]).toEqual([true, first.id, ['o3@x.co']])
@@ -135,14 +140,21 @@ test('invites, comment emails, replies, mentions, mute', async () => {
 
 test('public share page and card show no emails', async () => {
   const host = await signIn('h4@x.co')
-  const { data } = await call('POST', '/events', { title: 'Climbing', city: 'Calgary', lat: 51.05, lon: -114.07, tz: 'America/Edmonton' }, host)
+  const { data } = await call('POST', '/events', { title: 'Climbing', details: 'door code 1234', city: 'Calgary', lat: 51.05, lon: -114.07, tz: 'America/Edmonton' }, host)
   const page = await handle(new Request(`http://x/e/${data.slug}`))
   const html = await page.text()
   expect(page.status).toBe(200)
   expect(html).toContain('<meta name="twitter:card" content="summary_large_image">')
   expect(html).toContain(`/og/${data.slug}.png?v=`)
   expect(html).not.toContain('h4@x.co')
+  expect(html).not.toContain('door code')
   const png = await handle(new Request(`http://x/og/${data.slug}.png`))
   expect([png.status, png.headers.get('content-type')]).toEqual([200, 'image/png'])
   expect((await handle(new Request('http://x/e/nosuch'))).status).toBe(404)
+  // one day at one time is simply the time: final, and on the host's calendar
+  const { outbox } = await import('./server')
+  outbox.length = 0
+  const one = (await call('POST', '/events', { title: 'Coffee', city: 'Calgary', lat: 51.05, lon: -114.07, tz: 'America/Edmonton', days: ['2030-05-01'], slots: ['09:00'] }, host)).data
+  const ev = (await call('GET', `/events/${one.id}`, undefined, host)).data.event
+  expect([ev.time_id, ev.options[0].value, outbox.map((m) => m.to)]).toEqual([ev.options[0].id, '2030-05-01T09:00', ['h4@x.co']])
 })

@@ -43,6 +43,11 @@ addColumn('comments', 'mentions', "TEXT NOT NULL DEFAULT '[]'")
 const newSlug = () => Buffer.from(crypto.getRandomValues(new Uint8Array(8))).toString('base64url').replace(/[-_]/g, '').slice(0, 10).toLowerCase() || newSlug()
 for (const { id } of db.query<{ id: number }, []>('SELECT id FROM events WHERE slug IS NULL').all()) db.run('UPDATE events SET slug = ? WHERE id = ?', [newSlug(), id])
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS events_slug ON events (slug)')
+// Meetups from before the grid: lay their suggested times out as one, so they show up (and keep their votes) in it.
+for (const { id } of db.query<{ id: number }, []>("SELECT id FROM events WHERE days = '[]' AND slots = '[]'").all()) {
+  const times = db.query<{ value: string }, [number]>("SELECT value FROM options WHERE event_id = ? AND kind = 'time'").all(id).map((o) => o.value)
+  if (times.length) db.run('UPDATE events SET days = ?, slots = ? WHERE id = ?', [JSON.stringify([...new Set(times.map((t) => t.slice(0, 10)))].sort().slice(0, 31)), JSON.stringify([...new Set(times.map((t) => t.slice(11)))].sort().slice(0, 24)), id])
+}
 
 const sha = (s: string) => new Bun.CryptoHasher('sha256').update(s).digest('hex')
 const sign = (s: string) => new Bun.CryptoHasher('sha256', SECRET).update(s).digest('base64url').slice(0, 22)
@@ -264,11 +269,15 @@ async function route(req: Request): Promise<Response> {
   if (m === 'GET' && share) return sharePage(share[1])
   const og = pathname.match(/^\/og\/([a-z0-9]+)\.png$/)
   if (m === 'GET' && og) return ogImage(og[1])
-  if (pathname === '/mute' && (m === 'GET' || m === 'POST')) { // one-click from an email (List-Unsubscribe-Post sends POST)
+  if (pathname === '/mute' && (m === 'GET' || m === 'POST')) {
+    // GET only asks, so mail scanners that open every link don't mute anyone; the button (and List-Unsubscribe-Post) POSTs
     const e = bySlug(url.searchParams.get('e') ?? ''), u = url.searchParams.get('u') ?? ''
-    if (!e || sign(`${e.slug}|${u}`) !== url.searchParams.get('t')) return new Response('This link doesn’t work any more.', { status: 400 })
+    const page = (body: string, status = 200) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Emails about a meetup</title><body style="font:18px/1.5 system-ui;max-width:32em;margin:15vh auto;padding:0 20px">${body}`, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
+    if (!e || sign(`${e.slug}|${u}`) !== url.searchParams.get('t')) return page('<p>This link doesn’t work any more.</p>', 400)
+    const title = e.title.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+    if (m === 'GET') return page(`<p>Stop emails about <b>${title}</b>?</p><form method="post"><button style="font:inherit;padding:10px 18px;cursor:pointer">Stop emails</button></form><p><a href="${eventUrl(e)}">Open the meetup</a></p>`)
     mute(e, u, true)
-    return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Emails off</title><body style="font:18px/1.5 system-ui;max-width:32em;margin:15vh auto;padding:0 20px"><p>You won’t get emails about this meetup any more. You can turn them back on from the meetup page.</p><p><a href="${eventUrl(e)}">Open the meetup</a></p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } })
+    return page(`<p>You won’t get emails about <b>${title}</b> any more. You can turn them back on from the meetup page.</p><p><a href="${eventUrl(e)}">Open the meetup</a></p>`)
   }
 
   const body: any = m === 'POST' || m === 'PATCH' ? await req.json().catch(() => ({})) : {}
@@ -302,6 +311,13 @@ async function route(req: Request): Promise<Response> {
     for (const t of [body.times ?? []].flat().slice(0, 20)) addOption(id, 'time', t, me)
     for (const p of [body.places ?? []].flat().slice(0, 20)) addOption(id, 'place', typeof p === 'object' ? p?.value : p, me, typeof p === 'object' ? p : undefined)
     db.run('INSERT INTO rsvps (event_id, email, status) VALUES (?, ?, ?)', [id, me, 'yes'])
+    // one day at one time: nothing to vote on, so that's the time (and the host's calendar gets it)
+    const d: string[] = JSON.parse(days), sl: string[] = JSON.parse(slots)
+    if (d.length === 1 && sl.length === 1) {
+      addOption(id, 'time', `${d[0]}T${sl[0]}`, me)
+      db.run("UPDATE events SET time_id = (SELECT id FROM options WHERE event_id = ? AND kind = 'time' AND value = ?) WHERE id = ?", [id, `${d[0]}T${sl[0]}`, id])
+      sendInvites(byId(id)!)
+    }
     return json({ id, slug })
   }
 

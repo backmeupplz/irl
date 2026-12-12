@@ -16,7 +16,7 @@ function facts(e: Ev) {
   const when = time?.final ? fmtTime(time.value)
     : days.length ? `Picking a time, ${day(days[0])}${days.length > 1 ? ` – ${day(days.at(-1)!)}` : ''}`
     : time ? `Picking a time, maybe ${fmtTime(time.value)}` : 'Picking a time'
-  const where = place?.final ? `${place.value}, ${e.city.split(',')[0]}` : e.city
+  const where = place?.final || options.filter((o) => o.kind === 'place').length === 1 ? `${place.value}, ${e.city.split(',')[0]}` : e.city
   return { when, where, going, final: !!time?.final }
 }
 
@@ -71,7 +71,7 @@ export function sharePage(slug: string) {
   if (!e) return new Response(`<!doctype html><meta http-equiv="refresh" content="0;url=${APP_URL}">`, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } })
   const f = facts(e)
   const title = `${e.title} · IRL`
-  const desc = `${f.when} · ${f.where} · ${f.going} going${e.details ? ` · ${e.details.replace(/\s+/g, ' ').slice(0, 140)}` : ''}`
+  const desc = `${f.when} · ${f.where} · ${f.going} going`
   const img = `${PUBLIC_URL}/og/${e.slug}.png?v=${version(e)}`
   const meta = [
     ['property', 'og:type', 'website'], ['property', 'og:site_name', 'IRL'], ['property', 'og:title', title], ['property', 'og:description', desc],
