@@ -14,6 +14,7 @@ const DAY = 86_400_000
 export const db = new Database(`${env.DATA_DIR ?? '.'}/irl.db`, { create: true, strict: true })
 db.exec(`
 PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL; -- safe with WAL, and writes no longer wait on a disk flush
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS codes (email TEXT PRIMARY KEY, hash TEXT NOT NULL, expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT NOT NULL, created INTEGER NOT NULL);
