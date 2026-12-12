@@ -7,6 +7,8 @@
 <meta name="description" content="Plan meetups with your friends anywhere in Canada. Suggest times and places, vote, check the forecast and RSVP with just your email.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://irl.webly.site/">
+<meta property="og:site_name" content="IRL">
+<link rel="canonical" href="https://irl.webly.site/">
 <meta property="og:title" content="IRL: get off the group chat">
 <meta property="og:description" content="Plan meetups with your friends anywhere in Canada. Suggest times and places, vote, check the forecast and RSVP with just your email.">
 <meta property="og:image" content="https://irl.webly.site/og.png">
@@ -16,6 +18,7 @@
 <meta name="twitter:title" content="IRL: get off the group chat">
 <meta name="twitter:description" content="Plan meetups with your friends anywhere in Canada. Suggest times and places, vote, check the forecast and RSVP with just your email.">
 <meta name="twitter:image" content="https://irl.webly.site/og.png">
+<meta property="og:image:alt" content="IRL: plan meetups with friends anywhere in Canada">
 <meta name="theme-color" content="#f3f3ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121212'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23ff4f00'/%3E%3C/svg%3E">
@@ -38,8 +41,10 @@
     --signal: #ff5f1a;
     color-scheme: dark;
   }
+  :root:not([data-theme="light"]) .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.5 "Archivo", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 main { max-width: 1080px; margin: 0 auto; padding: 0 20px 96px; }
@@ -87,9 +92,10 @@ input:focus, textarea:focus { outline: none; border-color: var(--ink); box-shado
 :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 input:focus-visible, textarea:focus-visible { outline: none; }
 input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
-input[type="datetime-local"] { font-variant-numeric: tabular-nums; min-width: 0; }
-input[type="datetime-local"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .55; }
-input[type="datetime-local"]:not(:valid)::-webkit-datetime-edit, input[type="datetime-local"][data-empty]::-webkit-datetime-edit { color: var(--soft); }
+input[type="datetime-local"], input[type="date"], input[type="time"] { font-variant-numeric: tabular-nums; min-width: 0; }
+input::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .55; }
+[data-theme="dark"] input::-webkit-calendar-picker-indicator { filter: invert(1); }
+input[data-empty]::-webkit-datetime-edit { color: var(--soft); }
 label { display: block; font-weight: 700; font-size: 14px; margin: 32px 0 8px; }
 label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 .field { display: flex; gap: 8px; align-items: center; }
@@ -159,6 +165,7 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 .byline { color: var(--soft); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 24px; margin-top: 16px; }
 .details { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; line-height: 1.55; max-width: 36em; margin-top: 24px; }
 .ev-side { margin-top: 32px; }
+.ev-body h2:first-child { margin-top: 48px; }
 @media (min-width: 960px) {
   .ev { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 64px; grid-template-areas: "head side" "body side"; grid-template-rows: auto 1fr; }
   .ev-head { grid-area: head; }
@@ -197,12 +204,13 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 .opt .v { font: 700 18px/1.25 "Archivo"; font-variation-settings: "wdth" 90; overflow-wrap: anywhere; }
 .opt .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: 14px; color: var(--soft); margin-top: 4px; }
 .opt .voters { font-size: 13px; color: var(--soft); margin-top: 6px; overflow-wrap: anywhere; }
-.opt .tools { display: flex; gap: 16px; font-size: 13px; margin-top: 8px; }
+.opt .tools { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin-top: 8px; }
+.opt .tools > * { white-space: nowrap; }
 .locked-tag { font-size: 12px; font-weight: 700; color: var(--ink); display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
-.vote { min-width: 72px; padding: 0 14px; font-size: 17px; font-weight: 750; }
+.vote { min-width: 104px; padding: 0 14px; font-size: 15px; font-weight: 700; }
+.vote small { font-size: 15px; font-weight: 750; opacity: .6; margin-left: 2px; }
 .vote svg { width: 16px; height: 16px; }
 .vote[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-.vote[aria-pressed="false"] svg { opacity: .5; }
 .suggest { margin-top: 16px; }
 
 /* people + comments */
@@ -230,6 +238,110 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 @media (min-width: 760px) { .pair { grid-template-columns: 1fr 1fr; } }
 .submit { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--rule); display: flex; gap: 16px; align-items: center; }
 
+/* chips: days, times of day, quick picks (same family as the controls, one size down) */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chips:empty { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: var(--line) solid var(--edge); border-radius: var(--r); font-size: 14px; font-weight: 550; background: transparent; }
+.chip svg { width: 14px; height: 14px; }
+.chip:hover { border-color: var(--ink); background: none; }
+.chip[aria-pressed="true"], .chip.on { border-color: var(--ink); background: var(--sheet); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.chip .soft-in { font-weight: 400; opacity: .7; }
+.chip.on { padding-right: 4px; }
+.chip .wx { font-size: 13px; }
+.chip-x { height: 28px; width: 28px; padding: 0; border: 0; color: var(--soft); }
+.chip-x:hover { color: var(--ink); }
+.lo { color: var(--soft); }
+.wx-preview:empty { display: none; }
+.custom-time { margin-top: 12px; }
+.block { margin-top: 8px; }
+.block h2 { margin-top: 56px; }
+
+/* maps */
+.map { height: 300px; margin-top: 16px; border: var(--line) solid var(--edge); border-radius: 6px; background: var(--hair); position: relative; z-index: 0; isolation: isolate; overflow: hidden; }
+.place-picker .map { height: 280px; margin-top: 12px; cursor: crosshair; }
+.map-off { padding: 16px; color: var(--soft); font-size: 14px; }
+.map-hint { margin-top: 8px; }
+.leaflet-container { font: 12px/1.4 "Archivo", system-ui, sans-serif; background: var(--hair); }
+.leaflet-control-attribution { background: color-mix(in srgb, var(--paper) 88%, transparent) !important; color: var(--soft) !important; }
+.leaflet-control-attribution a { color: var(--ink) !important; }
+.leaflet-bar a { background: var(--sheet) !important; color: var(--ink) !important; border-color: var(--rule) !important; }
+.leaflet-marker-icon.pin { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 800 14px/1 "Archivo"; box-shadow: 0 0 0 2px var(--paper); }
+.leaflet-marker-icon.pin.final { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--signal); }
+.leaflet-marker-icon.pin.draft { background: var(--signal); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
+.draft { margin-top: 8px; }
+.pin-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 800 13px/1 "Archivo"; margin-right: 10px; vertical-align: 2px; flex: none; }
+.added { list-style: none; margin: 12px 0 0; padding: 0; }
+.added li { display: flex; align-items: center; gap: 0; padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+.added-v { flex: 1; min-width: 0; overflow-wrap: anywhere; padding-right: 16px; }
+.added-v small { color: var(--soft); }
+.map-pair { margin-top: 16px; }
+.added:empty::before { content: "Places you add show up here, numbered like their pins."; display: block; padding: 12px 0; color: var(--soft); font-size: 14px; }
+@media (min-width: 760px) { .map-pair { grid-template-columns: 1.4fr 1fr; } .map-pair .added { margin-top: 0; } }
+
+/* availability grid: days across, times of day down */
+.grid-wrap { overflow-x: auto; margin: 16px -4px 0; padding-bottom: 4px; }
+.grid { border-collapse: separate; border-spacing: 4px; width: 100%; }
+.grid tbody th, .grid .corner { width: 1%; }
+.grid th { font-weight: 400; }
+.grid thead th { min-width: 60px; padding: 0 0 6px; text-align: center; vertical-align: bottom; position: relative; line-height: 1.15; }
+.grid thead b { display: block; font: 850 28px/1 "Archivo"; font-variation-settings: "wdth" 62; margin: 2px 0; }
+.gd { display: block; font-size: 12px; font-weight: 650; color: var(--soft); }
+.gw { display: block; min-height: 20px; margin-top: 4px; font-size: 12px; }
+.gw .ico { gap: 3px; }
+.gw svg { width: 14px; height: 14px; }
+.grid th.gone { opacity: .45; }
+.grid tbody th { position: sticky; left: 0; z-index: 1; background: var(--paper); text-align: right; padding: 0 8px 0 0; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.grid .corner { position: sticky; left: 0; z-index: 1; background: var(--paper); }
+.grid td { padding: 0; }
+.cell { width: 100%; min-width: 60px; height: 44px; padding: 0 0 4px; border-color: var(--edge); font-size: 15px; font-weight: 700; position: relative; overflow: hidden; gap: 4px; }
+.cell svg { width: 14px; height: 14px; }
+.cell[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.cell.final { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--signal); }
+.cell:disabled { opacity: .35; }
+.heat { position: absolute; left: 0; bottom: 0; height: 4px; width: calc(var(--h) * 100%); background: var(--signal); }
+.axis-x { position: absolute; top: -6px; right: -4px; width: 24px; height: 24px; padding: 0; border: 0; color: var(--soft); opacity: 0; }
+.grid tbody .axis-x { position: static; display: inline-flex; vertical-align: middle; margin-left: 2px; width: 20px; }
+.grid th:hover .axis-x, .axis-x:focus-visible { opacity: 1; }
+@media (hover: none) { .axis-x { opacity: .7; } }
+.axis-x svg { width: 14px; height: 14px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; font-size: 13px; color: var(--soft); }
+.legend .key { width: 22px; height: 18px; border: var(--line) solid var(--edge); border-radius: 3px; position: relative; overflow: hidden; display: inline-grid; place-items: center; }
+.legend .key.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.legend .key svg { width: 12px; height: 12px; }
+.legend .key + * { margin-right: 12px; }
+.pair.grow { gap: 8px 24px; margin-top: 20px; }
+.best { margin-top: 32px; }
+h3 { font: 750 14px/1.2 "Archivo"; margin: 0 0 4px; color: var(--soft); }
+.opt.is-final .v { color: var(--ink); }
+
+/* directions, notifications */
+.dirs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.dirs .btn { padding: 0 6px; font-size: 13px; height: 40px; border-color: var(--edge); font-weight: 600; }
+.dirs .btn:hover { border-color: var(--ink); }
+.dir-label { color: var(--soft); }
+.notify { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px 10px; align-items: start; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--soft); }
+.notify svg { width: 18px; height: 18px; margin-top: 1px; }
+.notify button { grid-column: 2; justify-self: start; }
+
+/* comments: one level of replies */
+.thread { border-bottom: 1px solid var(--rule); }
+.thread > .comment { border: 0; }
+.replies { margin-left: 18px; padding-left: 18px; border-left: 2px solid var(--rule); }
+.replies:empty { display: none; }
+.replies .comment { border: 0; padding-top: 4px; }
+.reply-box:empty { display: none; }
+.reply-box { padding-bottom: 16px; }
+.comment .tools { display: flex; gap: 16px; font-size: 13px; margin-top: 8px; }
+.mention { font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--signal) 14%, transparent); border-radius: 3px; padding: 0 2px; }
+.compose-foot { display: flex; gap: 16px; align-items: center; }
+.mentions { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; box-shadow: 0 8px 24px rgb(0 0 0 / .12); }
+.results small { color: var(--soft); font-weight: 400; }
+.compose .picker { width: 100%; }
+.setting { display: flex; justify-content: space-between; align-items: center; gap: 16px; height: var(--ctl); border-bottom: 1px solid var(--rule); }
+.who a { color: var(--soft); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50vw; }
+.who a:hover { color: var(--ink); }
+
 .loading { height: 2px; margin-top: -2px; background: linear-gradient(90deg, var(--signal) 40%, transparent 40%) 0 0 / 250% 100%; animation: load 1s cubic-bezier(.4, 0, .2, 1) infinite; }
 @keyframes load { from { background-position: 100% 0 } to { background-position: -150% 0 } }
 .toast { position: fixed; left: 20px; right: 20px; bottom: 76px; /* clears Webly's badge */ margin: 0 auto; max-width: 460px; background: var(--ink); color: var(--paper); padding: 14px 16px; border-left: 6px solid var(--signal); border-radius: var(--r); font-weight: 550; z-index: 9; }
@@ -250,6 +362,7 @@ label small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 const API = location.hostname === 'localhost' ? 'http://localhost:8080' : 'https://irl-api.borodutch.com'
 const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} } }
 let token = store.get('irl_token')
+let NAMES = {}, ME = store.get('irl_email') || ''
 const app = document.getElementById('app')
 const clean = (kids) => kids.flat(Infinity).filter((k) => k != null && k !== false)
 const render = (...kids) => app.replaceChildren(...clean(kids))
@@ -281,6 +394,10 @@ const PATHS = {
   pin: '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  x: '<path d="M7 7l10 10M17 7L7 17"/>',
+  reply: '<path d="M9 7l-5 5 5 5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
 }
 function icon(name) {
   const t = document.createElement('template')
@@ -305,6 +422,9 @@ async function api(method, path, body) {
   const data = await res.json().catch(() => ({}))
   if (res.status === 401 && token) { signOut(); throw new Error('Please sign in again') }
   if (!res.ok) throw new Error(data.error || 'Something went wrong')
+  if (data.names) NAMES = { ...NAMES, ...data.names }
+  if (data.me) { ME = data.me; store.set('irl_email', ME) }
+  if ('name' in data && data.me) store.set('irl_name', data.name)
   return data
 }
 
@@ -320,15 +440,31 @@ function signOut() {
   if (token) api('POST', '/auth/logout').catch(() => {})
   token = null
   store.set('irl_token', null)
+  nav('/')
+}
+
+// ---- routing: plain paths (/, /new, /settings, /e/<slug>) ----
+function nav(path, replace) {
+  history[replace ? 'replaceState' : 'pushState'](null, '', path)
+  if (!replace) scrollTo(0, 0)
   route()
 }
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest('a[href^="/"]')
+  if (!a || a.target || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return
+  ev.preventDefault()
+  nav(a.getAttribute('href'))
+})
+addEventListener('popstate', () => route())
 
 // Times are wall-clock strings ("2026-12-14T19:00") in the event city's own time zone.
 const fmt = (v, opts = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) =>
   new Date(`${v}:00Z`).toLocaleString('en-CA', { ...opts, timeZone: 'UTC' })
 const day = (v) => fmt(v, { weekday: 'short', month: 'short', day: 'numeric' })
 const hour = (v) => fmt(v, { hour: 'numeric', minute: '2-digit' })
+const slotLabel = (s) => hour(`2000-01-01T${s}`)
 const nowIn = (tz) => new Date().toLocaleString('sv-SE', { timeZone: tz }).replace(' ', 'T').slice(0, 16)
+const addDays = (d, n) => new Date(Date.parse(`${d}T00:00Z`) + n * 864e5).toISOString().slice(0, 10)
 const ago = (ms) => {
   const s = (Date.now() - ms) / 1000
   if (s < 60) return 'just now'
@@ -337,15 +473,21 @@ const ago = (ms) => {
   return new Date(ms).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })
 }
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+const who = (email) => (email === ME ? 'you' : NAMES[email] || email)
+const Who = (email) => (email === ME ? 'You' : NAMES[email] || email)
+const list = (emails) => emails.map(who).join(', ').replace(/^you/, 'You')
 
-// Weather from Open-Meteo (free, no key): hourly forecast for the next 16 days in the city's local time.
+// Weather from Open-Meteo (free, no key): hourly and daily forecasts for 16 days, in the city's local time.
 const forecasts = {}
 function forecast(e) {
-  const key = `${e.lat},${e.lon}`
-  forecasts[key] ??= fetch(`https://api.open-meteo.com/v1/forecast?latitude=${e.lat}&longitude=${e.lon}&hourly=temperature_2m,precipitation_probability,weather_code&timezone=auto&forecast_days=16`)
+  const key = `${(+e.lat).toFixed(2)},${(+e.lon).toFixed(2)}`
+  forecasts[key] ??= fetch(`https://api.open-meteo.com/v1/forecast?latitude=${e.lat}&longitude=${e.lon}&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`)
     .then((r) => r.json())
-    .then((d) => Object.fromEntries(d.hourly.time.map((t, i) => [t, { t: d.hourly.temperature_2m[i], p: d.hourly.precipitation_probability[i], c: d.hourly.weather_code[i] }])))
-    .catch(() => ({}))
+    .then((d) => ({
+      hour: Object.fromEntries(d.hourly.time.map((t, i) => [t, { t: d.hourly.temperature_2m[i], p: d.hourly.precipitation_probability[i], c: d.hourly.weather_code[i] }])),
+      day: Object.fromEntries(d.daily.time.map((t, i) => [t, { hi: d.daily.temperature_2m_max[i], lo: d.daily.temperature_2m_min[i], p: d.daily.precipitation_probability_max[i], c: d.daily.weather_code[i] }])),
+    }))
+    .catch(() => ({ hour: {}, day: {} }))
   return forecasts[key]
 }
 const sky = (c) => c === 0 ? 'sun' : c <= 2 ? 'part' : c === 3 ? 'cloud' : c <= 48 ? 'fog' : c <= 67 ? 'rain' : c <= 77 ? 'snow' : c <= 82 ? 'rain' : c <= 86 ? 'snow' : 'storm'
@@ -354,7 +496,7 @@ const SKY = { sun: 'Clear', part: 'Some cloud', cloud: 'Cloudy', fog: 'Fog', rai
 function weather(e, time, long) {
   const el = h('span', { class: 'wx' })
   forecast(e).then((f) => {
-    const w = f[`${time.slice(0, 13)}:00`]
+    const w = f.hour[`${time.slice(0, 13)}:00`]
     if (!w) return long && el.append(h('span', { class: 'soft' }, 'Too far out'), h('small', {}, 'Shows up 16 days before'))
     el.title = `${SKY[sky(w.c)]}, forecast from Open-Meteo`
     if (long) return el.append(ico(sky(w.c), `${Math.round(w.t)}°C`), h('small', {}, SKY[sky(w.c)], w.p ? `, ${w.p}% chance of precipitation` : ''))
@@ -362,32 +504,175 @@ function weather(e, time, long) {
   })
   return el
 }
+/** A day's forecast: icon with high/low, or with `long` the sky and rain chance in words. */
+function dayWeather(e, date, long) {
+  const el = h('span', { class: 'wx' })
+  forecast(e).then((f) => {
+    const w = f.day[date]
+    if (!w) return long && el.append(h('span', { class: 'soft' }, 'No forecast yet, it shows up 16 days before'))
+    el.title = `${SKY[sky(w.c)]}, high ${Math.round(w.hi)}°, low ${Math.round(w.lo)}°${w.p ? `, ${w.p}% rain` : ''}`
+    el.append(ico(sky(w.c), `${Math.round(w.hi)}°`, h('span', { class: 'lo' }, ` ${Math.round(w.lo)}°`), long ? ` · ${SKY[sky(w.c)]}${w.p ? `, ${w.p}% rain` : ''}` : ''))
+  })
+  return el
+}
 
-// The locked-in option, else the one with the most votes (earliest time on a tie).
+// The host's final pick, else the option with the most votes (earliest time on a tie).
 function pick(e, kind) {
   const opts = e.options.filter((o) => o.kind === kind).sort((a, b) => kind === 'time' ? a.value.localeCompare(b.value) : 0)
-  const locked = opts.find((o) => o.id === (kind === 'time' ? e.time_id : e.place_id))
-  return locked ? { ...locked, locked: true } : opts.reduce((best, o) => (!best || o.votes.length > best.votes.length ? o : best), null)
+  const final = opts.find((o) => o.id === (kind === 'time' ? e.time_id : e.place_id))
+  return final ? { ...final, final: true } : opts.reduce((best, o) => (o.votes.length && (!best || o.votes.length > best.votes.length) ? o : best), null)
 }
-const mapUrl = (place, city) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place}, ${city}`)}`
+const town = (e) => e.city.split(',')[0]
+const link = (e) => `${location.origin}/e/${e.slug}`
 function calendarUrl(e, time, place) {
   const stamp = (d) => d.toISOString().replace(/[-:]/g, '').slice(0, 15)
   const start = new Date(`${time.value}:00Z`)
-  const q = new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: `${stamp(start)}/${stamp(new Date(+start + 2 * 3600e3))}`, ctz: e.tz, details: `${e.details}\n\n${location.origin}/#/e/${e.id}`.trim(), location: place ? `${place.value}, ${e.city}` : e.city })
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: `${stamp(start)}/${stamp(new Date(+start + 2 * 3600e3))}`, ctz: e.tz, details: `${e.details}\n\n${link(e)}`.trim(), location: place ? `${place.value}, ${e.city}` : e.city })
   return `https://calendar.google.com/calendar/render?${q}`
 }
-const town = (e) => e.city.split(',')[0]
+// Directions in whichever maps app people use; exact coordinates when the place has a pin.
+function directions(place, e) {
+  const q = encodeURIComponent(`${place.value}, ${e.city}`)
+  const at = place.lat != null ? `${place.lat},${place.lon}` : null
+  return [
+    ['Apple Maps', at ? `https://maps.apple.com/?daddr=${at}&q=${encodeURIComponent(place.value)}` : `https://maps.apple.com/?daddr=${q}`],
+    ['Google Maps', `https://www.google.com/maps/dir/?api=1&destination=${at ? encodeURIComponent(at) : q}`],
+    ['OpenStreetMap', at ? `https://www.openstreetmap.org/directions?route=%3B${place.lat}%2C${place.lon}#map=16/${place.lat}/${place.lon}` : `https://www.openstreetmap.org/search?query=${q}`],
+  ].map(([name, href]) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener' }, name))
+}
 
-function topBar(email) {
+// Links and @mentions inside what people write, still as text nodes.
+function rich(text, mentions = []) {
+  const labels = mentions.map((m) => `@${NAMES[m] || m}`).sort((a, b) => b.length - a.length)
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const re = new RegExp(`(https?://[^\\s<>"]+[^\\s<>".,;:!?)\\]])${labels.length ? `|(${labels.map(esc).join('|')})` : ''}`, 'g')
+  const out = []
+  let last = 0
+  for (const m of text.matchAll(re)) {
+    out.push(text.slice(last, m.index))
+    out.push(m[1] ? h('a', { href: m[1], target: '_blank', rel: 'noopener nofollow' }, m[1]) : h('b', { class: 'mention' }, m[2]))
+    last = m.index + m[0].length
+  }
+  out.push(text.slice(last))
+  return out
+}
+
+// ---- maps: Leaflet + OpenStreetMap tiles, loaded only on pages that show a map ----
+let leaflet
+const loadLeaflet = () => leaflet ??= new Promise((ok, fail) => {
+  document.head.append(h('link', { rel: 'stylesheet', href: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', integrity: 'sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==', crossorigin: 'anonymous' }))
+  document.head.append(h('script', { src: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', integrity: 'sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==', crossorigin: 'anonymous', onload: () => ok(window.L), onerror: () => { leaflet = null; fail(new Error('The map didn’t load')) } }))
+})
+/**
+ * A map with numbered pins. `onTap(lat, lon)` makes it a picker. Returns the element plus `pins(list)`,
+ * `draft(latlng|null)` and `center(lat, lon, zoom)`, which work before Leaflet has loaded too.
+ */
+function mapBox({ center, zoom = 13, onTap }) {
+  const el = h('div', { class: 'map', role: 'region', 'aria-label': 'Map' })
+  let map, layer, draftMarker, queued = { pins: [], draft: null, view: [center, zoom] }
+  const pinIcon = (L, label, cls) => L.divIcon({ className: `pin ${cls || ''}`, html: label, iconSize: [28, 28], iconAnchor: [14, 14] })
+  const apply = () => {
+    const L = window.L
+    layer.clearLayers()
+    for (const p of queued.pins) L.marker([p.lat, p.lon], { icon: pinIcon(L, String(p.n), p.final ? 'final' : ''), title: p.label, keyboard: false }).addTo(layer)
+    draftMarker?.remove()
+    draftMarker = queued.draft && L.marker(queued.draft, { icon: pinIcon(L, '', 'draft'), keyboard: false }).addTo(map)
+  }
+  loadLeaflet().then((L) => {
+    map = L.map(el, { scrollWheelZoom: false, attributionControl: true }).setView(...queued.view)
+    map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>')
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map)
+    layer = L.layerGroup().addTo(map)
+    if (onTap) map.on('click', (ev) => onTap(ev.latlng.lat, ev.latlng.lng))
+    apply()
+    fit()
+    new ResizeObserver(() => map.invalidateSize()).observe(el)
+  }).catch((err) => el.replaceChildren(h('p', { class: 'map-off' }, err.message)))
+  const fit = () => {
+    if (!map) return
+    const pts = queued.pins.map((p) => [p.lat, p.lon])
+    if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 })
+    else if (pts.length === 1 && !onTap) map.setView(pts[0], 15)
+  }
+  return {
+    el,
+    pins(list) { queued.pins = list; if (map) { apply(); fit() } },
+    draft(at) { queued.draft = at; if (map) { apply(); if (at) map.panTo(at) } },
+    center(lat, lon, z = 13) { queued.view = [[lat, lon], z]; map?.setView([lat, lon], z) },
+  }
+}
+
+// Address search with Photon (OpenStreetMap data), biased to the meetup's city and limited to Canada.
+const placeLabel = (p) => {
+  const street = [p.housenumber, p.street].filter(Boolean).join(' ')
+  return [...new Set([p.name, street].filter(Boolean))].join(', ') || p.city || 'Dropped pin'
+}
+async function photon(path) {
+  const d = await fetch(`https://photon.komoot.io/${path}&lang=en`).then((r) => r.json()).catch(() => ({}))
+  return (d.features || []).filter((f) => !f.properties.countrycode || f.properties.countrycode === 'CA').map((f) => ({
+    value: placeLabel(f.properties), area: [f.properties.district, f.properties.city || f.properties.county, f.properties.state].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).slice(0, 2).join(', '),
+    lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
+  }))
+}
+/**
+ * Search or tap the map to pick a spot, name it (the name stays editable), then add it.
+ * `where()` gives the city to center on (or null); `pins()` the places already added.
+ */
+function placePicker({ where, pins, onAdd, button = 'Add place' }) {
+  let draft = null
+  const results = h('div', { class: 'results', role: 'listbox' })
+  const search = h('input', { autocomplete: 'off', placeholder: 'Search an address or a place', 'aria-label': 'Search an address or a place' })
+  const label = h('input', { maxlength: '200', placeholder: 'What should we call it?', 'aria-label': 'Place name' })
+  const draftRow = h('div', { class: 'field draft', hidden: true }, label, h('button', { type: 'button', onclick: act(async () => {
+    const value = label.value.trim()
+    if (!value) throw new Error('Give the place a name')
+    await onAdd({ value, lat: draft?.lat, lon: draft?.lon })
+    set(null)
+    search.value = ''
+  }) }, button))
+  const note = h('p', { class: 'hint map-hint' }, 'Or tap the map to drop a pin on the exact spot.')
+  const set = (d) => {
+    draft = d
+    results.replaceChildren()
+    draftRow.hidden = !d
+    if (d) { label.value = d.value; label.focus({ preventScroll: true }) }
+    map.draft(d && d.lat != null ? [d.lat, d.lon] : null)
+  }
+  const map = mapBox({ center: where() ? [where().lat, where().lon] : [56, -96], zoom: where() ? 12 : 3, onTap: async (lat, lon) => {
+    set({ value: 'Dropped pin', lat, lon })
+    const [near] = await photon(`reverse?lat=${lat}&lon=${lon}`)
+    if (draft?.lat === lat && near && label.value === 'Dropped pin') label.value = near.value
+  } })
+  map.pins(pins())
+  let timer
+  search.addEventListener('input', () => {
+    clearTimeout(timer)
+    const q = search.value.trim()
+    if (q.length < 3) return results.replaceChildren()
+    timer = setTimeout(async () => {
+      const c = where()
+      const found = await photon(`api/?q=${encodeURIComponent(q)}&limit=6&bbox=-141,41.6,-52.6,83.2${c ? `&lat=${c.lat}&lon=${c.lon}` : ''}`)
+      results.replaceChildren(...found.map((p) => h('button', { type: 'button', role: 'option', onclick: () => set(p) }, ico('pin', p.value, p.area && h('small', {}, ` ${p.area}`)))))
+      if (!found.length) results.replaceChildren(h('p', {}, 'Nothing found. Try a street address, or drop a pin on the map.'))
+    }, 300)
+  })
+  search.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); results.querySelector('button')?.click() } })
+  return { el: h('div', { class: 'place-picker' }, h('div', { class: 'picker' }, search, results), draftRow, map.el, note), map }
+}
+
+// ---- pages ----
+function topBar() {
+  const signed = !!token
   return h('header', { class: 'top' },
-    h('a', { class: 'mark', href: '#/', 'aria-label': 'IRL, all meetups' }, h('i'), 'IRL'),
-    email && h('div', { class: 'who' }, h('span', {}, email), h('button', { class: 'text', onclick: signOut }, 'Sign out')))
+    h('a', { class: 'mark', href: '/', 'aria-label': 'IRL, all meetups' }, h('i'), 'IRL'),
+    signed && h('nav', { class: 'who' }, h('a', { href: '/settings', title: 'Your name and email' }, store.get('irl_name') || ME || 'Settings')))
 }
 const foot = () => h('footer', { class: 'foot' },
-  h('span', {}, 'Forecasts by ', h('a', { href: 'https://open-meteo.com', target: '_blank', rel: 'noopener' }, 'Open-Meteo')),
+  h('span', {}, 'Forecasts by ', h('a', { href: 'https://open-meteo.com', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ', maps and addresses from ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, 'OpenStreetMap')),
   h('a', { href: 'https://git.borodutch.com/backmeupplz/irl', target: '_blank', rel: 'noopener' }, 'Source code'))
 
 function renderSignIn() {
+  document.title = 'IRL: get off the group chat'
   let email = store.get('irl_email') || ''
   const step = (sent) => {
     render(
@@ -395,13 +680,16 @@ function renderSignIn() {
       h('section', { class: 'hero' },
         h('p', { class: 'display' }, 'Get off the group chat', h('em', {}, '.')),
         h('div', {},
-          h('p', { class: 'lede' }, 'Plan the next hike, dinner or round of drinks with your friends anywhere in Canada. Suggest a few times and places, let everyone vote, see the forecast for each option and RSVP with just your email.'),
+          h('p', { class: 'lede' }, 'Plan the next hike, dinner or round of drinks with your friends anywhere in Canada. Mark when you’re free, vote on places, see the forecast and RSVP with just your email.'),
           sent
             ? h('form', { onsubmit: act(async (e) => {
                   const d = await api('POST', '/auth/verify', { email, code: e.target.code.value.trim() })
                   token = d.token
                   store.set('irl_token', token)
-                  route()
+                  store.set('irl_email', d.email)
+                  store.set('irl_name', d.name)
+                  ME = d.email
+                  d.name ? route() : askName()
                 }) },
                 h('label', { for: 'code' }, `The 6-digit code we sent to ${email}`),
                 h('div', { class: 'field' },
@@ -425,35 +713,69 @@ function renderSignIn() {
   step(false)
 }
 
+function nameForm(after, skip) {
+  return h('form', { onsubmit: act(async (e) => {
+      const { name } = await api('PATCH', '/me', { name: e.target.name.value })
+      store.set('irl_name', name)
+      after(name)
+    }) },
+    h('label', { for: 'name' }, 'Your name', h('small', {}, 'optional')),
+    h('div', { class: 'field' },
+      h('input', { id: 'name', name: 'name', maxlength: '60', autocomplete: 'name', value: store.get('irl_name') || '', placeholder: 'What friends call you' }),
+      h('button', { class: 'go' }, 'Save')),
+    h('p', { class: 'hint' }, 'Shown instead of your email on meetups and comments. ', skip))
+}
+function askName() {
+  render(topBar(),
+    h('section', { class: 'hero' },
+      h('p', { class: 'display' }, 'You’re in', h('em', {}, '.')),
+      h('div', {}, h('p', { class: 'lede' }, 'One more thing, and you can skip it: what should your friends see instead of your email?'),
+        nameForm(() => route(), h('button', { class: 'text', type: 'button', onclick: () => route() }, 'Skip for now')))),
+    foot())
+  app.querySelector('#name')?.focus({ preventScroll: true })
+}
+function renderSettings() {
+  document.title = 'Settings · IRL'
+  render(topBar(), h('a', { href: '/', class: 'back' }, icon('back'), 'All meetups'),
+    h('div', { class: 'head' }, h('h1', {}, 'Settings')),
+    h('div', { class: 'narrow' },
+      nameForm(() => { toast('Saved'); renderSettings() }, h('span', {}, 'Leave it empty to show your email.')),
+      h('label', {}, 'Email'),
+      h('p', { class: 'setting' }, h('span', {}, ME), h('button', { class: 'text', onclick: signOut }, 'Sign out'))),
+    foot())
+}
+
 function eventRow(e) {
   const time = pick(e, 'time'), place = pick(e, 'place')
   const going = e.rsvps.filter((r) => r.status === 'yes').length
-  return h('li', {}, h('a', { class: 'row', href: `#/e/${e.id}` },
+  return h('li', {}, h('a', { class: 'row', href: `/e/${e.slug}` },
     time
       ? h('div', { class: 'date num' }, h('b', {}, fmt(time.value, { day: 'numeric' })), h('span', {}, `${fmt(time.value, { weekday: 'short' })} · ${fmt(time.value, { month: 'short' })}`))
       : h('div', { class: 'date tbd' }, h('b', {}, '?'), h('span', {}, 'No date')),
     h('div', { class: 'cell-title' },
       h('div', { class: 't' }, e.title),
-      h('div', { class: 'h num' }, time ? (time.locked ? hour(time.value) : `${hour(time.value)}, leading vote`) : 'Vote on a time')),
+      h('div', { class: 'h num' }, time ? (time.final ? hour(time.value) : `${hour(time.value)}, most free so far`) : e.days.length ? `Mark when you’re free, ${day(e.days[0] + 'T00:00')}${e.days.length > 1 ? ' on' : ''}` : 'Vote on a time')),
     h('div', { class: 'cell-where' }, ico('pin', place ? `${place.value}, ${town(e)}` : e.city)),
     h('div', { class: 'cell-wx' }, time && weather(e, time.value)),
     h('div', { class: 'count num' }, h('b', {}, going), h('span', {}, 'going'))))
 }
 
 async function renderList() {
-  render(topBar(store.get('irl_email')), h('div', { class: 'loading' }))
-  const { me, events } = await api('GET', '/events')
+  document.title = 'Meetups · IRL'
+  render(topBar(), h('div', { class: 'loading' }))
+  const { events } = await api('GET', '/events')
   const when = (e) => pick(e, 'time')?.value
-  const upcoming = events.filter((e) => when(e) && when(e).slice(0, 10) >= nowIn(e.tz).slice(0, 10)).sort((a, b) => when(a).localeCompare(when(b)))
-  const open = events.filter((e) => !when(e))
-  const past = events.filter((e) => when(e) && !upcoming.includes(e)).sort((a, b) => when(b).localeCompare(when(a)))
+  const today = (e) => nowIn(e.tz).slice(0, 10)
+  const upcoming = events.filter((e) => when(e) && when(e).slice(0, 10) >= today(e)).sort((a, b) => when(a).localeCompare(when(b)))
+  const open = events.filter((e) => !when(e) && !(e.days.length && e.days.at(-1) < today(e)))
+  const past = events.filter((e) => !upcoming.includes(e) && !open.includes(e)).sort((a, b) => (when(b) || '').localeCompare(when(a) || ''))
   const section = (title, list, note) => list.length > 0 && [h('h2', {}, title, h('small', {}, note)), h('ul', { class: 'table' }, list.map(eventRow))]
   render(
-    topBar(me),
-    h('div', { class: 'head' }, h('h1', {}, 'Meetups'), h('a', { class: 'btn go', href: '#/new' }, 'Start a meetup')),
+    topBar(),
+    h('div', { class: 'head' }, h('h1', {}, 'Meetups'), h('a', { class: 'btn go', href: '/new' }, 'Start a meetup')),
     !events.length && h('p', { class: 'empty' }, 'Nothing planned yet. Start the first one: drinks after work, a hike on Saturday or coffee next week.'),
     section('Coming up', upcoming, plural(upcoming.length, 'meetup', 'meetups')),
-    section('Needs a date', open, 'Vote on a time to schedule these'),
+    section('Needs a date', open, 'Mark when you’re free to schedule these'),
     past.length > 0 && h('details', { class: 'past' }, h('summary', {}, `Past meetups (${past.length})`), h('ul', { class: 'table' }, past.map(eventRow))),
     foot())
 }
@@ -487,158 +809,349 @@ function cityPicker(onPick) {
       if (!d.results) results.replaceChildren(h('p', {}, 'No place in Canada by that name.'))
     }, 250)
   })
-  if (saved) choose(saved)
-  return h('div', { class: 'picker' }, input, results, note)
+  input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); results.querySelector('button')?.click() } })
+  if (saved) note.textContent = `Times are in ${saved.tz.replace('America/', '').replace(/_/g, ' ')} time`
+  return { el: h('div', { class: 'picker' }, input, results, note), saved }
 }
 
+const PRESETS = [['Morning', '10:00'], ['Lunch', '12:00'], ['Afternoon', '15:00'], ['Evening', '18:00'], ['Night', '20:00']]
 function renderNew() {
-  let picked = null
-  const times = h('div', { class: 'stack' }), places = h('div', { class: 'stack' })
-  const addTime = () => times.append(h('input', { type: 'datetime-local', name: 'time', step: '900', 'data-empty': true, 'aria-label': 'Time option' }))
-  const addPlace = () => places.append(h('input', { name: 'place', maxlength: '200', placeholder: 'A bar, a trailhead, a café', 'aria-label': 'Place option' }))
-  addTime()
-  addPlace()
-  const form = h('form', { class: 'narrow', onsubmit: act(async (e) => {
-      if (!picked) throw new Error('Pick a city from the list')
-      const f = e.target
-      const { id } = await api('POST', '/events', {
-        title: f.title.value, details: f.details.value, ...picked,
-        times: [...f.querySelectorAll('[name=time]')].map((i) => i.value).filter(Boolean),
-        places: [...f.querySelectorAll('[name=place]')].map((i) => i.value.trim()).filter(Boolean),
-      })
-      location.hash = `#/e/${id}`
-    }) },
-    h('label', { for: 'title' }, 'What are we doing?'),
-    h('input', { id: 'title', name: 'title', required: true, maxlength: '120', placeholder: 'Drinks after work' }),
-    h('div', { class: 'ideas' }, ['Drinks', 'Hike', 'Coffee', 'Dinner', 'Run', 'Board games', 'Climbing'].map((idea) =>
-      h('button', { type: 'button', onclick: () => { form.title.value = idea; form.title.focus() } }, idea))),
-    h('label', { for: 'city' }, 'City'),
-    cityPicker((c) => (picked = c)),
-    h('div', { class: 'pair' },
-      h('div', {},
-        h('label', {}, 'Times to vote on', h('small', {}, 'optional')),
-        times,
-        h('p', { class: 'add' }, h('button', { type: 'button', class: 'text', onclick: addTime }, 'Add another time'))),
-      h('div', {},
-        h('label', {}, 'Places to vote on', h('small', {}, 'optional')),
-        places,
-        h('p', { class: 'add' }, h('button', { type: 'button', class: 'text', onclick: addPlace }, 'Add another place')))),
-    h('label', { for: 'details' }, 'Details', h('small', {}, 'optional')),
-    h('textarea', { id: 'details', name: 'details', maxlength: '2000', placeholder: 'What to bring, how hard the hike is, who’s buying the first round' }),
-    h('div', { class: 'submit' }, h('button', { class: 'go' }, 'Create meetup'), h('a', { href: '#/', class: 'soft', style: 'font-size:14px' }, 'Cancel')))
-  render(topBar(store.get('irl_email')), h('a', { href: '#/', class: 'back' }, icon('back'), 'All meetups'), h('div', { class: 'head' }, h('h1', {}, 'New meetup')), form)
-}
-
-function optionList(e, me, kind) {
-  const opts = e.options.filter((o) => o.kind === kind)
-  if (kind === 'time') opts.sort((a, b) => a.value.localeCompare(b.value))
-  const lockedId = kind === 'time' ? e.time_id : e.place_id
-  const field = kind === 'time' ? 'time_id' : 'place_id'
-  const host = e.email === me
-  const most = Math.max(1, ...opts.map((o) => o.votes.length))
-  const reload = (fn) => act(async () => { await fn(); await renderEvent(e.id) })
-  return [
-    !opts.length && h('p', { class: 'empty' }, kind === 'time' ? 'No times yet. Suggest the first one.' : 'No places yet. Suggest the first one.'),
-    opts.map((o) => {
-      const mine = o.votes.includes(me)
-      return h('div', { class: 'opt' },
-        h('div', { class: 'bar', style: `transform:scaleX(${o.votes.length / most})` }),
-        h('div', { class: 'what' },
-          o.id === lockedId && h('div', { class: 'locked-tag' }, h('span', { class: 'dot' }), 'Final pick by the host'),
-          h('div', { class: 'v num' }, kind === 'time' ? fmt(o.value) : o.value),
-          h('div', { class: 'meta' },
-            kind === 'time' ? weather(e, o.value) : h('a', { href: mapUrl(o.value, e.city), target: '_blank', rel: 'noopener' }, ico('pin', 'Open in Maps'))),
-          o.votes.length > 0 && h('div', { class: 'voters' }, o.votes.join(', ')),
-          (host || o.email === me) && h('div', { class: 'tools' },
-            host && h('button', { class: 'text', onclick: reload(() => api('PATCH', `/events/${e.id}`, { [field]: o.id === lockedId ? null : o.id })) }, o.id === lockedId ? 'Undo final pick' : `Make this the final ${kind}`),
-            o.email === me && h('button', { class: 'text', onclick: reload(() => api('DELETE', `/options/${o.id}`)) }, 'Remove'))),
-        h('button', { class: 'vote num', 'aria-pressed': String(mine), 'aria-label': `${mine ? 'Remove your vote for' : 'Vote for'} ${kind === 'time' ? fmt(o.value) : o.value}, ${plural(o.votes.length, 'vote', 'votes')}`, onclick: reload(() => api('POST', `/options/${o.id}/vote`)) },
-          icon('check'), String(o.votes.length)))
-    }),
-    h('form', { class: 'field suggest', onsubmit: act(async (ev) => {
-        const value = ev.target.value.value.trim()
-        if (!value) return
-        await api('POST', `/events/${e.id}/options`, { kind, value })
-        await renderEvent(e.id)
-      }) },
-      kind === 'time'
-        ? h('input', { name: 'value', type: 'datetime-local', step: '900', required: true, 'data-empty': true, 'aria-label': 'Suggest a time' })
-        : h('input', { name: 'value', maxlength: '200', required: true, placeholder: 'Suggest a place', 'aria-label': 'Suggest a place' }),
-      h('button', {}, 'Suggest'))]
-}
-
-async function renderEvent(id) {
-  const { me, event: e } = await api('GET', `/events/${id}`)
-  const time = pick(e, 'time'), place = pick(e, 'place')
-  const mine = e.rsvps.find((r) => r.email === me)?.status
-  const n = (s) => e.rsvps.filter((r) => r.status === s).length
-  const rsvp = (status, text) => h('button', { 'aria-pressed': String(mine === status), onclick: act(async () => { await api('POST', `/events/${id}/rsvp`, { status: mine === status ? '' : status }); await renderEvent(id) }) },
-    text, h('small', { class: 'num' }, String(n(status))))
-  const state = (opt) => h('span', { class: `dot ${opt?.locked ? '' : 'open'}`, title: opt?.locked ? 'Final pick by the host' : 'Most votes so far' })
-  const people = (s, title) => {
-    const list = e.rsvps.filter((r) => r.status === s)
-    return list.length > 0 && h('div', {}, h('b', {}, `${title} · ${list.length}`), h('p', {}, list.map((r) => r.email).join(', ')))
+  document.title = 'New meetup · IRL'
+  let city = null
+  const days = new Set(), slots = new Set(), places = []
+  const dayChips = h('div', { class: 'chips' }), slotChips = h('div', { class: 'chips' }), placeList = h('ol', { class: 'added' })
+  const preview = h('p', { class: 'hint wx-preview' })
+  const dateInput = h('input', { type: 'date', 'aria-label': 'Day', 'data-empty': true })
+  const timeInput = h('input', { type: 'time', step: '900', 'aria-label': 'Time of day', 'data-empty': true })
+  const drawDays = () => dayChips.replaceChildren(...[...days].sort().map((d) => h('span', { class: 'chip on' },
+    h('span', { class: 'num' }, day(`${d}T00:00`)), city && dayWeather(city, d),
+    h('button', { type: 'button', class: 'chip-x', 'aria-label': `Remove ${day(`${d}T00:00`)}`, onclick: () => { days.delete(d); drawDays() } }, icon('x')))))
+  const drawSlots = () => {
+    const custom = [...slots].filter((s) => !PRESETS.some(([, v]) => v === s)).sort()
+    slotChips.replaceChildren(
+      ...PRESETS.map(([name, v]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(slots.has(v)), onclick: () => { slots.has(v) ? slots.delete(v) : slots.add(v); drawSlots() } },
+        slots.has(v) && icon('check'), `${name} `, h('span', { class: 'num soft-in' }, slotLabel(v)))),
+      ...custom.map((s) => h('span', { class: 'chip on' }, h('span', { class: 'num' }, slotLabel(s)),
+        h('button', { type: 'button', class: 'chip-x', 'aria-label': `Remove ${slotLabel(s)}`, onclick: () => { slots.delete(s); drawSlots() } }, icon('x')))))
   }
+  const showPreview = () => {
+    const d = dateInput.value
+    preview.replaceChildren(...(d ? [h('span', { class: 'num' }, `${day(`${d}T00:00`)}: `), city ? dayWeather(city, d, true) : 'pick a city to see the forecast'] : []))
+  }
+  dateInput.addEventListener('input', showPreview)
+  const addDay = () => {
+    const d = dateInput.value
+    if (!d) return toast('Pick a day first')
+    days.add(d)
+    dateInput.value = ''
+    dateInput.toggleAttribute('data-empty', true)
+    showPreview()
+    drawDays()
+  }
+  const nextWeek = () => {
+    const start = (city ? nowIn(city.tz) : new Date().toISOString()).slice(0, 10)
+    for (let i = 0; i < 7; i++) days.add(addDays(start, i))
+    drawDays()
+  }
+  const drawPlaces = () => {
+    placeList.replaceChildren(...places.map((p, i) => h('li', {},
+      h('span', { class: 'pin-n' }, String(i + 1)),
+      h('span', { class: 'added-v' }, p.value, p.lat == null && h('small', {}, ' no pin')),
+      h('button', { type: 'button', class: 'text', onclick: () => { places.splice(i, 1); drawPlaces() } }, 'Remove'))))
+    picker.map.pins(places.filter((p) => p.lat != null).map((p) => ({ ...p, n: places.indexOf(p) + 1, label: p.value })))
+  }
+  const cityBox = cityPicker((c) => {
+    city = c
+    if (c) picker.map.center(c.lat, c.lon, 12)
+    drawDays()
+    showPreview()
+  })
+  const picker = placePicker({ where: () => city, pins: () => [], onAdd: (p) => { places.push(p); drawPlaces() } })
+  if (cityBox.saved) { city = cityBox.saved; picker.map.center(city.lat, city.lon, 12) }
+  drawSlots()
+  dateInput.min = new Date().toISOString().slice(0, 10)
+
+  const form = h('form', { onsubmit: act(async (e) => {
+      if (!city) throw new Error('Pick a city from the list')
+      if (dateInput.value) addDay() // a picked day nobody pressed Add for still counts
+      const f = e.target
+      const { slug } = await api('POST', '/events', { title: f.title.value, details: f.details.value, ...city, days: [...days], slots: [...slots], places })
+      nav(`/e/${slug}`)
+    }) },
+    h('div', { class: 'narrow' },
+      h('label', { for: 'title' }, 'What are we doing?'),
+      h('input', { id: 'title', name: 'title', required: true, maxlength: '120', placeholder: 'Drinks after work' }),
+      h('div', { class: 'ideas' }, ['Drinks', 'Hike', 'Coffee', 'Dinner', 'Run', 'Board games', 'Climbing'].map((idea) =>
+        h('button', { type: 'button', onclick: () => { form.title.value = idea; form.title.focus() } }, idea))),
+      h('label', { for: 'city' }, 'City'),
+      cityBox.el),
+    h('section', { class: 'block' },
+      h('h2', {}, 'When could it happen?', h('small', {}, 'Everyone marks which of these they’re free')),
+      h('div', { class: 'pair' },
+        h('div', {},
+          h('label', {}, 'Days'),
+          h('div', { class: 'field' }, dateInput, h('button', { type: 'button', onclick: addDay }, 'Add day')),
+          preview,
+          dayChips,
+          h('p', { class: 'add' }, h('button', { type: 'button', class: 'text', onclick: nextWeek }, 'Add the next 7 days'))),
+        h('div', {},
+          h('label', {}, 'Times of day'),
+          slotChips,
+          h('div', { class: 'field custom-time' }, timeInput, h('button', { type: 'button', onclick: () => { if (!timeInput.value) return toast('Pick a time first'); slots.add(timeInput.value); timeInput.value = ''; drawSlots() } }, 'Add time'))))),
+    h('section', { class: 'block' },
+      h('h2', {}, 'Where?', h('small', {}, 'Optional. People can suggest more later')),
+      h('div', { class: 'pair map-pair' }, picker.el, h('div', {}, placeList))),
+    h('div', { class: 'narrow' },
+      h('label', { for: 'details' }, 'Details', h('small', {}, 'optional')),
+      h('textarea', { id: 'details', name: 'details', maxlength: '2000', placeholder: 'What to bring, how hard the hike is, who’s buying the first round' }),
+      h('div', { class: 'submit' }, h('button', { class: 'go' }, 'Create meetup'), h('a', { href: '/', class: 'soft', style: 'font-size:14px' }, 'Cancel'))))
+  render(topBar(), h('a', { href: '/', class: 'back' }, icon('back'), 'All meetups'), h('div', { class: 'head' }, h('h1', {}, 'New meetup')), form, foot())
+}
+
+// ---- one meetup ----
+let current = null // { key, map } kept between re-renders so the map doesn't reload on every vote
+function grid(e, reload) {
+  const host = e.email === ME
+  const byValue = Object.fromEntries(e.options.filter((o) => o.kind === 'time').map((o) => [o.value, o]))
+  const most = Math.max(1, ...e.days.flatMap((d) => e.slots.map((s) => byValue[`${d}T${s}`]?.votes.length || 0)))
+  const tick = (value) => reload(() => byValue[value] ? api('POST', `/options/${byValue[value].id}/vote`) : api('POST', `/events/${e.id}/options`, { kind: 'time', value }))
+  const today = nowIn(e.tz).slice(0, 10)
+  const remove = (body) => reload(() => api('POST', `/events/${e.id}/axes`, { ...body, remove: true }))
+  const table = e.days.length && e.slots.length ? h('div', { class: 'grid-wrap' }, h('table', { class: 'grid' },
+    h('thead', {}, h('tr', {}, h('th', { class: 'corner' }), e.days.map((d) => h('th', { scope: 'col', class: d < today ? 'gone' : '' },
+      h('span', { class: 'gd' }, fmt(`${d}T00:00`, { weekday: 'short' })),
+      h('b', { class: 'num' }, fmt(`${d}T00:00`, { day: 'numeric' })),
+      h('span', { class: 'gd' }, fmt(`${d}T00:00`, { month: 'short' })),
+      h('span', { class: 'gw' }, dayWeather(e, d)),
+      host && h('button', { class: 'axis-x', 'aria-label': `Remove ${day(`${d}T00:00`)} from the grid`, title: 'Remove this day', onclick: remove({ day: d }) }, icon('x')))))),
+    h('tbody', {}, e.slots.map((s) => h('tr', {},
+      h('th', { scope: 'row', class: 'num' }, slotLabel(s),
+        host && h('button', { class: 'axis-x', 'aria-label': `Remove ${slotLabel(s)} from the grid`, title: 'Remove this time', onclick: remove({ slot: s }) }, icon('x'))),
+      e.days.map((d) => {
+        const v = `${d}T${s}`, o = byValue[v], n = o?.votes.length || 0, mine = !!o?.votes.includes(ME), final = o && o.id === e.time_id
+        return h('td', {}, h('button', {
+          class: `cell num${final ? ' final' : ''}`, 'aria-pressed': String(mine), disabled: d < today,
+          title: n ? `Free: ${list(o.votes)}` : 'Nobody yet',
+          'aria-label': `${day(v)}, ${hour(v)}: ${n ? `${plural(n, 'person', 'people')} free${mine ? ', including you' : ''}` : 'nobody free yet'}. ${mine ? 'Tap if you can’t make it after all' : 'Tap if you can make it'}`,
+          onclick: tick(v),
+        }, mine && icon('check'), n ? String(n) : '', h('i', { class: 'heat', style: `--h:${n / most}` }))
+        )
+      })))))) : h('p', { class: 'empty' }, e.days.length ? 'Add a time of day below to start the grid.' : e.slots.length ? 'Add a day below to start the grid.' : e.options.some((o) => o.kind === 'time') ? 'The times below were suggested before there was a grid. Add days and times here to mark when you’re free.' : 'No days on the grid yet. Add a day and a time below.')
+  const dayIn = h('input', { type: 'date', 'aria-label': 'Day to add', min: today, 'data-empty': true })
+  const slotIn = h('input', { type: 'time', step: '900', 'aria-label': 'Time of day to add', 'data-empty': true })
+  return [
+    table,
+    e.days.length > 0 && e.slots.length > 0 && h('p', { class: 'legend' },
+      h('span', { class: 'key on' }, icon('check')), 'You’re free',
+      h('span', { class: 'key' }, h('i', { class: 'heat', style: '--h:1' })), 'The longer the bar, the more people are free'),
+    h('div', { class: 'pair grow' },
+      h('form', { class: 'field', onsubmit: reload(async () => { if (!dayIn.value) throw new Error('Pick a day first'); await api('POST', `/events/${e.id}/axes`, { day: dayIn.value }) }) }, dayIn, h('button', {}, 'Add day')),
+      h('form', { class: 'field', onsubmit: reload(async () => { if (!slotIn.value) throw new Error('Pick a time first'); await api('POST', `/events/${e.id}/axes`, { slot: slotIn.value }) }) }, slotIn, h('button', {}, 'Add time'))),
+  ]
+}
+
+function bestTimes(e, reload) {
+  const host = e.email === ME
+  const final = e.options.find((o) => o.id === e.time_id)
+  const top = e.options.filter((o) => o.kind === 'time' && o.votes.length && o.id !== e.time_id)
+    .sort((a, b) => b.votes.length - a.votes.length || a.value.localeCompare(b.value)).slice(0, final ? 2 : 3)
+  if (!final && !top.length) return null
+  const row = (o, isFinal) => h('div', { class: `opt${isFinal ? ' is-final' : ''}` },
+    h('div', { class: 'what' },
+      isFinal && h('div', { class: 'locked-tag' }, h('span', { class: 'dot' }), 'Final time'),
+      h('div', { class: 'v num' }, fmt(o.value)),
+      h('div', { class: 'meta' }, weather(e, o.value), h('span', {}, `${plural(o.votes.length, 'person', 'people')} free`)),
+      h('div', { class: 'voters' }, list(o.votes))),
+    host ? h('button', { onclick: reload(() => api('PATCH', `/events/${e.id}`, { time_id: isFinal ? null : o.id })) }, isFinal ? 'Undo' : 'Make final')
+      : !e.days.length && h('button', { class: 'vote num', 'aria-pressed': String(o.votes.includes(ME)), onclick: reload(() => api('POST', `/options/${o.id}/vote`)) }, o.votes.includes(ME) && icon('check'), o.votes.includes(ME) ? 'I’m free' : 'I’m free too'))
+  return h('div', { class: 'best' },
+    h('h3', {}, final ? 'It’s on' : 'Best times so far'),
+    final && row(final, true),
+    top.map((o) => row(o, false)),
+    h('p', { class: 'hint' }, final
+      ? (host ? 'Everyone going got a calendar invite. Undo goes back to voting and takes it off their calendars.' : 'The host made this final, so it’s in the calendar invite everyone going gets by email.')
+      : (host ? 'When it looks settled, make one time final: everyone going gets a calendar invite by email.' : 'The host picks the final time from these. Everyone going then gets a calendar invite by email.')))
+}
+
+function places(e, reload) {
+  const host = e.email === ME
+  const opts = e.options.filter((o) => o.kind === 'place')
+  const pins = opts.map((o, i) => ({ ...o, n: i + 1, label: o.value, final: o.id === e.place_id })).filter((p) => p.lat != null)
+  const key = `${e.id}`
+  if (current?.key !== key) current = { key, view: mapBox({ center: [e.lat, e.lon], zoom: 12 }) }
+  current.view.pins(pins)
+  let adding = false
+  const picker = h('div', { class: 'suggest-place', hidden: true })
+  const toggle = h('button', { onclick: () => {
+    adding = !adding
+    picker.hidden = !adding
+    toggle.textContent = adding ? 'Close' : 'Suggest a place'
+    if (adding && !picker.firstChild) picker.append(placePicker({ where: () => e, pins: () => pins, button: 'Suggest', onAdd: async (p) => { await api('POST', `/events/${e.id}/options`, { kind: 'place', ...p }); await renderEvent(e.slug) } }).el)
+  } }, 'Suggest a place')
+  return [
+    pins.length > 0 && current.view.el,
+    !opts.length && h('p', { class: 'empty' }, 'No places yet. Suggest the first one.'),
+    opts.map((o, i) => {
+      const mine = o.votes.includes(ME), final = o.id === e.place_id
+      return h('div', { class: `opt${final ? ' is-final' : ''}` },
+        h('div', { class: 'what' },
+          final && h('div', { class: 'locked-tag' }, h('span', { class: 'dot' }), 'Final place'),
+          h('div', { class: 'v' }, h('span', { class: 'pin-n' }, String(i + 1)), o.value),
+          o.votes.length > 0 && h('div', { class: 'voters' }, `${list(o.votes)} would go`),
+          h('div', { class: 'tools' },
+            h('span', { class: 'dir-label' }, 'Directions:'), directions(o, e).map((a) => (a.className = 'text', a)),
+            host && h('button', { class: 'text', onclick: reload(() => api('PATCH', `/events/${e.id}`, { place_id: final ? null : o.id })) }, final ? 'Undo final' : 'Make final'),
+            o.email === ME && !final && h('button', { class: 'text', onclick: reload(() => api('DELETE', `/options/${o.id}`)) }, 'Remove'))),
+        h('button', { class: 'vote num', 'aria-pressed': String(mine), 'aria-label': `${mine ? 'Take back that you’d go to' : 'I’d go to'} ${o.value}, ${plural(o.votes.length, 'vote', 'votes')}`, onclick: reload(() => api('POST', `/options/${o.id}/vote`)) },
+          mine && icon('check'), mine ? 'I’d go' : 'I’d go too', h('small', {}, String(o.votes.length))))
+    }),
+    h('p', { class: 'suggest' }, toggle),
+    picker,
+  ]
+}
+
+/** Everyone taking part, for @mentions. */
+const participants = (e) => [...new Set([e.email, ...e.rsvps.map((r) => r.email), ...e.comments.map((c) => c.email), ...e.options.flatMap((o) => o.votes)])].filter((p) => p !== ME)
+function composer(e, { parent = null, onDone, placeholder = 'Ask a question or pitch an idea. Type @ to mention someone' }) {
+  const menu = h('div', { class: 'results mentions', role: 'listbox' })
+  const ta = h('textarea', { name: 'body', required: true, maxlength: '2000', placeholder, 'aria-label': parent ? 'Reply' : 'Comment' })
+  const people = participants(e)
+  const insert = (email, typed) => {
+    const at = ta.selectionStart, label = NAMES[email] || email
+    ta.value = `${ta.value.slice(0, at - typed.length - 1)}@${label} ${ta.value.slice(at)}`
+    const pos = at - typed.length + label.length + 1
+    ta.setSelectionRange(pos, pos)
+    menu.replaceChildren()
+    ta.focus()
+  }
+  ta.addEventListener('input', () => {
+    const m = ta.value.slice(0, ta.selectionStart).match(/(?:^|\s)@([^\s@]*)$/)
+    if (!m) return menu.replaceChildren()
+    const q = m[1].toLowerCase()
+    menu.replaceChildren(...people.filter((p) => p.includes(q) || (NAMES[p] || '').toLowerCase().includes(q)).slice(0, 5)
+      .map((p) => h('button', { type: 'button', role: 'option', onmousedown: (ev) => { ev.preventDefault(); insert(p, m[1]) } }, NAMES[p] || p, NAMES[p] && h('small', {}, ` ${p}`))))
+  })
+  ta.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && menu.firstChild?.tagName === 'BUTTON') { ev.preventDefault(); menu.firstChild.dispatchEvent(new MouseEvent('mousedown')) } else if (ev.key === 'Escape') menu.replaceChildren() })
+  ta.addEventListener('blur', () => setTimeout(() => menu.replaceChildren(), 150))
+  return h('form', { class: 'compose', onsubmit: act(async () => {
+      const body = ta.value
+      const mentions = people.filter((p) => body.includes(`@${NAMES[p] || p}`))
+      await api('POST', `/events/${e.id}/comments`, { body, parent_id: parent, mentions })
+      await onDone()
+    }) },
+    h('div', { class: 'picker' }, ta, menu),
+    h('div', { class: 'compose-foot' }, h('button', {}, parent ? 'Reply' : 'Post comment'), parent && h('button', { type: 'button', class: 'text', onclick: () => onDone(true) }, 'Cancel')))
+}
+function comments(e) {
+  const roots = e.comments.filter((c) => !c.parent_id)
+  const replies = (id) => e.comments.filter((c) => c.parent_id === id)
+  const refresh = () => renderEvent(e.slug)
+  const one = (c, root) => h('div', { class: 'comment' },
+    h('div', { class: 'meta' }, h('b', {}, Who(c.email)), h('span', {}, ago(c.created))),
+    h('div', { class: 'body' }, rich(c.body, c.mentions)),
+    h('div', { class: 'tools' },
+      h('button', { class: 'text', onclick: (ev) => {
+        const box = ev.currentTarget.closest('.thread').querySelector('.reply-box')
+        if (box.firstChild) return box.querySelector('textarea').focus()
+        box.append(composer(e, { parent: root.id, placeholder: `Reply to ${Who(c.email)}`, onDone: (cancel) => (cancel ? box.replaceChildren() : refresh()) }))
+        const ta = box.querySelector('textarea')
+        if (c.email !== ME && c.id !== root.id) ta.value = `@${NAMES[c.email] || c.email} `
+        ta.focus()
+      } }, 'Reply'),
+      c.email === ME && h('button', { class: 'text', onclick: act(async () => { await api('DELETE', `/comments/${c.id}`); await refresh() }) }, 'Delete')))
+  return [
+    !roots.length && h('p', { class: 'empty' }, 'No comments yet.'),
+    roots.map((c) => h('div', { class: 'thread' }, one(c, c), h('div', { class: 'replies' }, replies(c.id).map((r) => one(r, c)), h('div', { class: 'reply-box' })))),
+    composer(e, { onDone: refresh }),
+  ]
+}
+
+async function renderEvent(key) {
+  const { event: e } = await api('GET', `/events/${key}`)
+  if (location.pathname !== `/e/${e.slug}`) history.replaceState(null, '', `/e/${e.slug}`) // old /e/<id> links
+  document.title = `${e.title} · IRL`
+  const time = pick(e, 'time'), place = pick(e, 'place')
+  const mine = e.rsvps.find((r) => r.email === ME)?.status
+  const n = (s) => e.rsvps.filter((r) => r.status === s).length
+  const reload = (fn) => act(async () => { await fn(); await renderEvent(e.slug) })
+  const rsvp = (status, text) => h('button', { 'aria-pressed': String(mine === status), onclick: reload(() => api('POST', `/events/${e.id}/rsvp`, { status: mine === status ? '' : status })) },
+    text, h('small', { class: 'num' }, String(n(status))))
+  const state = (opt) => h('span', { class: `dot ${opt?.final ? '' : 'open'}`, title: opt?.final ? 'Final, picked by the host' : 'Most votes so far' })
+  const people = (s, title) => {
+    const l = e.rsvps.filter((r) => r.status === s)
+    return l.length > 0 && h('div', {}, h('b', {}, `${title} · ${l.length}`), h('p', {}, list(l.map((r) => r.email))))
+  }
+  const share = act(async () => {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: e.title, url: link(e) }).catch(() => {})
+    await navigator.clipboard.writeText(link(e))
+    toast('Link copied')
+  })
   let confirmDelete = false
-  const y = scrollY
+  const y = scrollY, gx = app.querySelector('.grid-wrap')?.scrollLeft || 0
   render(
-    topBar(me),
-    h('a', { href: '#/', class: 'back' }, icon('back'), 'All meetups'),
+    topBar(),
+    h('a', { href: '/', class: 'back' }, icon('back'), 'All meetups'),
     h('div', { class: 'ev' },
       h('div', { class: 'ev-head' },
         h('h1', {}, e.title),
-        h('div', { class: 'byline' }, ico('pin', e.city), h('span', {}, `Started by ${e.email}`)),
-        e.details && h('p', { class: 'details' }, e.details)),
+        h('div', { class: 'byline' }, ico('pin', e.city), h('span', {}, `Started by ${who(e.email)}`)),
+        e.details && h('p', { class: 'details' }, rich(e.details))),
       h('aside', { class: 'ev-side' },
         h('dl', { class: 'stub' },
-          h('div', {}, h('dt', {}, state(time), time?.locked ? 'When' : 'When, so far'),
-            h('dd', { class: 'num' }, time ? day(time.value) : 'Not set', h('small', {}, time ? hour(time.value) : 'Vote below'))),
-          h('div', {}, h('dt', {}, state(place), place?.locked ? 'Where' : 'Where, so far'),
+          h('div', {}, h('dt', {}, state(time), time?.final ? 'When' : 'When, so far'),
+            h('dd', { class: 'num' }, time ? day(time.value) : 'Not set', h('small', {}, time ? hour(time.value) : 'Mark when you’re free'))),
+          h('div', {}, h('dt', {}, state(place), place?.final ? 'Where' : 'Where, so far'),
             h('dd', {}, place ? place.value : 'Not set', h('small', {}, town(e)))),
           h('div', {}, h('dt', {}, 'Forecast'), h('dd', {}, time ? weather(e, time.value, true) : h('span', { class: 'soft' }, 'No time yet'))),
           h('div', {}, h('dt', {}, 'Going'), h('dd', { class: 'num' }, String(n('yes')), h('small', {}, n('maybe') ? `${n('maybe')} maybe` : 'so far')))),
+        place && h('div', { class: 'dirs' }, directions(place, e)),
         h('div', { class: 'stub-foot' },
-          h('span', { class: 'soft' }, time?.locked && place?.locked ? 'Time and place are set' : 'Votes can still change this'),
-          time && h('a', { href: calendarUrl(e, time, place), target: '_blank', rel: 'noopener' }, 'Add to calendar')),
+          h('button', { class: 'text', onclick: share }, 'Share link'),
+          time && h('a', { href: calendarUrl(e, time, place), target: '_blank', rel: 'noopener' }, 'Add to Google Calendar')),
         h('h2', {}, 'Are you in?'),
         h('div', { class: 'seg', role: 'group', 'aria-label': 'RSVP' }, rsvp('yes', 'Going'), rsvp('maybe', 'Maybe'), rsvp('no', 'Can’t go')),
-        e.rsvps.length > 0 && h('div', { class: 'people' }, people('yes', 'Going'), people('maybe', 'Maybe'), people('no', 'Can’t go'))),
+        e.rsvps.length > 0 && h('div', { class: 'people' }, people('yes', 'Going'), people('maybe', 'Maybe'), people('no', 'Can’t go')),
+        h('p', { class: 'notify' }, icon('bell'),
+          h('span', {}, e.muted ? 'Emails about this meetup are off.' : mine === 'yes' || mine === 'maybe' || e.email === ME ? 'You get emails about new comments and the calendar invite.' : 'You get emails when someone mentions or replies to you.'),
+          h('button', { class: 'text', onclick: reload(() => api('POST', `/events/${e.id}/mute`, { muted: !e.muted })) }, e.muted ? 'Turn on' : 'Turn off'))),
       h('div', { class: 'ev-body' },
-        h('h2', {}, 'When', h('small', {}, 'Vote for every time that works')),
-        optionList(e, me, 'time'),
-        h('h2', {}, 'Where', h('small', {}, 'Vote for every place you’d go')),
-        optionList(e, me, 'place'),
+        h('h2', {}, 'When are you free?', h('small', {}, 'Tap every time you can make it')),
+        grid(e, reload),
+        bestTimes(e, reload),
+        h('h2', {}, 'Where', h('small', {}, 'Tap “I’d go” on every place that works')),
+        places(e, reload),
         h('h2', {}, 'Comments', h('small', {}, plural(e.comments.length, 'comment', 'comments'))),
-        e.comments.map((c) => h('div', { class: 'comment' },
-          h('div', { class: 'meta' }, h('span', {}, c.email), h('span', {}, ago(c.created)),
-            c.email === me && h('button', { class: 'text', onclick: act(async () => { await api('DELETE', `/comments/${c.id}`); await renderEvent(id) }) }, 'Delete')),
-          h('div', { class: 'body' }, c.body))),
-        h('form', { class: 'compose', onsubmit: act(async (ev) => { await api('POST', `/events/${id}/comments`, { body: ev.target.body.value }); await renderEvent(id) }) },
-          h('textarea', { name: 'body', required: true, maxlength: '2000', placeholder: 'Ask a question or pitch an idea', 'aria-label': 'Comment' }),
-          h('button', {}, 'Post comment')),
-        e.email === me && h('p', { class: 'danger' }, h('button', { class: 'text', onclick: act(async (ev) => {
+        comments(e),
+        e.email === ME && h('p', { class: 'danger' }, h('button', { class: 'text', onclick: act(async (ev) => {
           if (!confirmDelete) { confirmDelete = true; ev.currentTarget.textContent = 'Press again to delete this meetup for everyone'; return }
-          await api('DELETE', `/events/${id}`)
-          location.hash = '#/'
+          await api('DELETE', `/events/${e.id}`)
+          nav('/')
         }) }, 'Delete meetup')))),
     foot())
   scrollTo(0, y) // re-renders after a vote or RSVP keep your place
+  const gw = app.querySelector('.grid-wrap')
+  if (gw) gw.scrollLeft = gx
 }
 
 async function route() {
+  // links from before plain paths (#/e/3, #/new) and from share pages (?e=slug)
+  const legacy = location.hash.match(/^#\/(e\/\w+|new)$/)
+  const shared = new URLSearchParams(location.search).get('e')
+  if (legacy || shared) history.replaceState(null, '', legacy ? `/${legacy[1]}` : `/e/${encodeURIComponent(shared)}`)
   if (!token) return renderSignIn()
-  const [, view, id] = location.hash.split('/')
+  const [, view, key] = location.pathname.split('/')
+  if (view !== 'e') current = null
   try {
-    if (view === 'e' && id) await renderEvent(Number(id))
+    if (view === 'e' && key) await renderEvent(key)
     else if (view === 'new') renderNew()
+    else if (view === 'settings') renderSettings()
     else await renderList()
   } catch (err) {
-    if (token) render(topBar(store.get('irl_email')), h('p', { class: 'empty' }, err.message), h('a', { href: '#/' }, 'Back to all meetups'))
+    if (token) render(topBar(), h('p', { class: 'empty' }, err.message), h('a', { href: '/' }, 'Back to all meetups'))
   }
 }
-// Grey out empty date pickers like placeholders.
-document.addEventListener('input', (e) => { if (e.target.type === 'datetime-local') e.target.toggleAttribute('data-empty', !e.target.value) })
-addEventListener('hashchange', () => { scrollTo(0, 0); route() })
+// Grey out empty date and time pickers like placeholders.
+document.addEventListener('input', (e) => { if (['datetime-local', 'date', 'time'].includes(e.target.type)) e.target.toggleAttribute('data-empty', !e.target.value) })
 route()
 </script>
 </body>

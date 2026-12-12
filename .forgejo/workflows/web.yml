@@ -24,6 +24,7 @@ jobs:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
+          cp index.html 404.html # Webly serves it for every unknown path, so /new and /settings load the app
           auth="Authorization: Bearer $WEBLY_API_KEY"
           files=()
           while IFS= read -r f; do files+=(-F "files=@$f;filename=$f"); done < <(find . -type f ! -name '.*' | sed 's|^\./||' | sort)
