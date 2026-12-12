@@ -40,6 +40,7 @@ addColumn('options', 'lat', 'REAL')
 addColumn('options', 'lon', 'REAL')
 addColumn('comments', 'parent_id', 'INTEGER')
 addColumn('comments', 'mentions', "TEXT NOT NULL DEFAULT '[]'")
+addColumn('users', 'x', "TEXT NOT NULL DEFAULT ''") // X (Twitter) handle, without the @
 const newSlug = () => Buffer.from(crypto.getRandomValues(new Uint8Array(8))).toString('base64url').replace(/[-_]/g, '').slice(0, 10).toLowerCase() || newSlug()
 for (const { id } of db.query<{ id: number }, []>('SELECT id FROM events WHERE slug IS NULL').all()) db.run('UPDATE events SET slug = ? WHERE id = ?', [newSlug(), id])
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS events_slug ON events (slug)')
@@ -119,7 +120,7 @@ function verifyCode(body: any) {
   db.run('INSERT OR IGNORE INTO users (email) VALUES (?)', [email])
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
   db.run('INSERT INTO sessions (hash, email, created) VALUES (?, ?, ?)', [sha(token), email, Date.now()])
-  return json({ token, email, name: nameOf(email) })
+  return json({ token, email, name: nameOf(email), x: handleOf(email) })
 }
 
 const signedIn = (req: Request) => {
@@ -128,11 +129,21 @@ const signedIn = (req: Request) => {
 }
 const nameOf = (email: string) => db.query<{ name: string }, [string]>('SELECT name FROM users WHERE email = ?').get(email)?.name ?? ''
 const who = (email: string) => nameOf(email) || email
-/** Display names for every email a response mentions (people without one are left out). */
+const handleOf = (email: string) => db.query<{ x: string }, [string]>('SELECT x FROM users WHERE email = ?').get(email)?.x ?? ''
+/** Display names and X handles for every email a response mentions (people without one are left out). */
 function names(emails: Iterable<string>) {
-  const out: Record<string, string> = {}
-  for (const e of new Set(emails)) { const n = nameOf(e); if (n) out[e] = n }
-  return out
+  const names: Record<string, string> = {}, handles: Record<string, string> = {}
+  for (const e of new Set(emails)) {
+    const n = nameOf(e), x = handleOf(e)
+    if (n) names[e] = n
+    if (x) handles[e] = x
+  }
+  return { names, handles }
+}
+// "@nikita", "x.com/nikita" or "https://twitter.com/nikita" all mean nikita; anything else is dropped
+const xHandle = (v: unknown) => {
+  const m = text(v, 100).replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, '').replace(/^(x|twitter)\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '')
+  return /^[A-Za-z0-9_]{1,15}$/.test(m) ? m : ''
 }
 
 export type Ev = { id: number; slug: string; title: string; details: string; email: string; created: number; city: string; lat: number; lon: number; tz: string
@@ -291,12 +302,17 @@ async function route(req: Request): Promise<Response> {
     return json({ ok: true })
   }
   if (pathname === '/me') {
-    if (m === 'PATCH') db.run('INSERT INTO users (email, name) VALUES (?, ?) ON CONFLICT (email) DO UPDATE SET name = excluded.name', [me, text(body.name, 60)])
-    return json({ email: me, name: nameOf(me) })
+    if (m === 'PATCH') {
+      if (text(body.x, 100) && !xHandle(body.x)) return fail(400, 'That doesn’t look like an X handle')
+      db.run('INSERT OR IGNORE INTO users (email) VALUES (?)', [me])
+      if ('name' in body) db.run('UPDATE users SET name = ? WHERE email = ?', [text(body.name, 60), me])
+      if ('x' in body) db.run('UPDATE users SET x = ? WHERE email = ?', [xHandle(body.x), me])
+    }
+    return json({ email: me, name: nameOf(me), x: handleOf(me) })
   }
   if (m === 'GET' && pathname === '/events') {
     const events = db.query<Ev, []>('SELECT * FROM events ORDER BY id DESC').all().map((e) => full(e, me, false))
-    return json({ me, name: nameOf(me), events, names: names(events.flatMap((e) => [e.email, ...e.rsvps.map((r) => r.email)])) })
+    return json({ me, name: nameOf(me), events, ...names(events.flatMap((e) => [e.email, ...e.rsvps.map((r) => r.email)])) })
   }
   if (m === 'POST' && pathname === '/events') {
     const title = text(body.title, 120)
@@ -328,7 +344,7 @@ async function route(req: Request): Promise<Response> {
     if (!e) return fail(404, 'No such meetup')
     if (m === 'GET' && !action) {
       const event = full(e, me, true)
-      return json({ me, name: nameOf(me), event, names: names([...people(e), me]) })
+      return json({ me, name: nameOf(me), event, ...names([...people(e), me]) })
     }
     if (m === 'DELETE' && !action) {
       if (e.email !== me) return fail(403, 'Only the host can delete this')
@@ -348,7 +364,8 @@ async function route(req: Request): Promise<Response> {
     }
     if (m === 'POST' && action === 'options') {
       const error = addOption(e.id, body.kind, body.value, me, body)
-      return error ? fail(400, error) : json({ ok: true })
+      if (error) return fail(400, error)
+      return json({ ok: true, id: db.query<{ id: number }, [number, string, string]>('SELECT id FROM options WHERE event_id = ? AND kind = ? AND value = ?').get(e.id, body.kind, text(body.value, 200))!.id })
     }
     if (m === 'POST' && action === 'axes') { // anyone can add a day or a time of day to the grid; the host can take one out
       const days: string[] = JSON.parse(e.days), slots: string[] = JSON.parse(e.slots)
@@ -397,8 +414,9 @@ async function route(req: Request): Promise<Response> {
   }
   if (kind === 'options' && m === 'POST' && action === 'vote') {
     if (!db.query('SELECT 1 FROM options WHERE id = ?').get(id)) return fail(404, 'No such option')
+    // `on` sets it (so quick repeated taps can't flip it the wrong way); without it the vote toggles
     const had = db.run('DELETE FROM votes WHERE option_id = ? AND email = ?', [id, me]).changes
-    if (!had) db.run('INSERT INTO votes (option_id, email) VALUES (?, ?)', [id, me])
+    if (body.on === true || (body.on == null && !had)) db.run('INSERT INTO votes (option_id, email) VALUES (?, ?)', [id, me])
     return json({ ok: true })
   }
   if (kind === 'options' && m === 'DELETE' && !action) { // only places you suggested, and never the final pick (times are grid cells: untick instead)

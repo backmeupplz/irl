@@ -72,17 +72,27 @@ test('old events (from before the grid) keep their votes and still work', async 
 
 test('names, slugs, the grid, places on the map, final pick rules', async () => {
   const host = await signIn('h2@x.co'), guest = await signIn('g2@x.co')
-  expect((await call('PATCH', '/me', { name: '  Nikita  ' }, host)).data).toEqual({ email: 'h2@x.co', name: 'Nikita' })
+  expect((await call('PATCH', '/me', { name: '  Nikita  ' }, host)).data).toEqual({ email: 'h2@x.co', name: 'Nikita', x: '' })
+  expect((await call('PATCH', '/me', { x: 'https://x.com/borodutch?s=21' }, host)).data.x).toBe('borodutch')
+  expect((await call('PATCH', '/me', { x: 'not a handle!' }, host)).status).toBe(400)
+  expect((await call('GET', '/me', undefined, host)).data).toEqual({ email: 'h2@x.co', name: 'Nikita', x: 'borodutch' })
   const { data } = await call('POST', '/events', { title: 'Hike', city: 'Squamish', lat: 49.7, lon: -123.15, tz: 'America/Vancouver',
     days: ['2030-03-02', '2030-03-01', 'nope', '2030-03-01'], slots: ['10:00', '25:00'], places: [{ value: 'Stawamus Chief', lat: 49.68, lon: -123.15 }, 'Trailhead'] }, host)
   expect(data.slug).toMatch(/^[a-z0-9]{6,10}$/)
   let r = await call('GET', `/events/${data.slug}`, undefined, guest)
-  expect([r.data.event.days, r.data.event.slots, r.data.names['h2@x.co']]).toEqual([['2030-03-01', '2030-03-02'], ['10:00'], 'Nikita'])
+  expect([r.data.event.days, r.data.event.slots, r.data.names['h2@x.co'], r.data.handles['h2@x.co']]).toEqual([['2030-03-01', '2030-03-02'], ['10:00'], 'Nikita', 'borodutch'])
   const chief = r.data.event.options.find((o: any) => o.value === 'Stawamus Chief')
   expect([chief.lat, chief.lon]).toEqual([49.68, -123.15])
   expect((await call('POST', `/events/${data.id}/axes`, { slot: '18:30' }, guest)).status).toBe(200)
   expect((await call('POST', `/events/${data.id}/axes`, { slot: '18:30', remove: true }, guest)).status).toBe(403)
-  expect((await call('POST', `/events/${data.id}/options`, { kind: 'time', value: '2030-03-01T18:30' }, guest)).status).toBe(200) // ticking a cell
+  const cell = await call('POST', `/events/${data.id}/options`, { kind: 'time', value: '2030-03-01T18:30' }, guest) // ticking a cell
+  expect(cell.data.id).toBeNumber()
+  await call('POST', `/options/${cell.data.id}/vote`, { on: true }, guest) // setting it twice keeps it set
+  expect(db.query('SELECT count(*) n FROM votes WHERE option_id = ?').get(cell.data.id)).toEqual({ n: 1 })
+  await call('POST', `/options/${cell.data.id}/vote`, { on: false }, guest)
+  await call('POST', `/options/${cell.data.id}/vote`, { on: false }, guest)
+  expect(db.query('SELECT count(*) n FROM votes WHERE option_id = ?').get(cell.data.id)).toEqual({ n: 0 })
+  await call('POST', `/options/${cell.data.id}/vote`, { on: true }, guest)
   r = await call('GET', `/events/${data.id}`, undefined, guest)
   expect(r.data.event.slots).toEqual(['10:00', '18:30'])
   await call('PATCH', `/events/${data.id}`, { place_id: chief.id }, host)
