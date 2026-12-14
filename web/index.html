@@ -480,7 +480,7 @@ input[type="search"]::-webkit-search-cancel-button { cursor: pointer; }
 const API = location.hostname === 'localhost' ? 'http://localhost:8080' : 'https://irl-api.borodutch.com'
 const store = { get: (k) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} } }
 let token = store.get('irl_token')
-let NAMES = {}, HANDLES = {}, ME = store.get('irl_email') || ''
+let NAMES = {}, HANDLES = {}, ME = store.get('irl_me') || '' // your uid: the API keys people by uid, never by email
 const app = document.getElementById('app')
 const clean = (kids) => kids.flat(Infinity).filter((k) => k != null && k !== false)
 const render = (...kids) => app.replaceChildren(...clean(kids))
@@ -543,7 +543,8 @@ async function api(method, path, body) {
   if (!res.ok) throw new Error(data.error || 'Something went wrong')
   if (data.names) NAMES = { ...NAMES, ...data.names }
   if (data.handles) HANDLES = { ...HANDLES, ...data.handles }
-  if (data.me) { ME = data.me; store.set('irl_email', ME) }
+  if (data.me) { ME = data.me; store.set('irl_me', ME) }
+  if (data.email) store.set('irl_email', data.email) // your own; also repairs one an old tab overwrote with a uid
   if ('name' in data && data.me) store.set('irl_name', data.name)
   return data
 }
@@ -830,7 +831,7 @@ function topBar() {
   const signed = !!token
   return h('header', { class: 'top' },
     h('a', { class: 'mark', href: '/', 'aria-label': 'IRL, all meetups' }, h('i'), 'IRL'),
-    signed && h('nav', { class: 'who' }, h('a', { href: '/settings', title: 'Your name and email' }, store.get('irl_name') || ME || 'Settings')))
+    signed && h('nav', { class: 'who' }, h('a', { href: '/settings', title: 'Your name and email' }, store.get('irl_name') || store.get('irl_email') || 'Settings')))
 }
 const foot = () => h('footer', { class: 'foot' },
   h('span', {}, 'Forecasts by ', h('a', { href: 'https://open-meteo.com', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), ', maps and addresses from ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, 'OpenStreetMap')),
@@ -853,7 +854,6 @@ function renderSignIn() {
                   store.set('irl_token', token)
                   store.set('irl_email', d.email)
                   store.set('irl_name', d.name)
-                  ME = d.email
                   d.name ? route() : askName()
                 }) },
                 h('label', { for: 'code' }, `The 6-digit code we sent to ${email}`),
@@ -871,7 +871,7 @@ function renderSignIn() {
                 h('div', { class: 'field' },
                   h('input', { id: 'email', name: 'email', type: 'email', autocomplete: 'email', required: true, value: email, placeholder: 'you@example.com' }),
                   h('button', { class: 'go' }, 'Get a code')),
-                h('p', { class: 'hint' }, 'No password and no profile. Only people who are signed in can see your email.')))),
+                h('p', { class: 'hint' }, 'No password and no profile. Nobody else sees your email: friends see your name, or a masked address like a…@gmail.com.')))),
       foot())
     app.querySelector('input')?.focus({ preventScroll: true })
   }
@@ -891,7 +891,7 @@ function nameForm(after, skip) {
     h('div', { class: 'field' },
       h('span', { class: 'at-wrap' }, h('span', { class: 'at', 'aria-hidden': 'true' }, '@'), h('input', { id: 'x', name: 'x', maxlength: '100', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', value: store.get('irl_x') || '', placeholder: 'handle' })),
       h('button', { class: 'go' }, 'Save')),
-    h('p', { class: 'hint' }, 'Your name shows instead of your email; your handle links it to your X profile. ', skip))
+    h('p', { class: 'hint' }, 'Your name shows instead of your masked email; your handle links it to your X profile. ', skip))
 }
 function askName() {
   render(topBar(),
@@ -907,9 +907,9 @@ function renderSettings() {
   render(topBar(), h('a', { href: '/', class: 'back' }, icon('back'), 'All meetups'),
     h('div', { class: 'head' }, h('h1', {}, 'Settings')),
     h('div', { class: 'narrow' },
-      nameForm(() => { toast('Saved'); renderSettings() }, h('span', {}, 'Leave them empty to show just your email.')),
+      nameForm(() => { toast('Saved'); renderSettings() }, h('span', {}, 'Leave them empty to show just your masked email.')),
       h('label', {}, 'Email'),
-      h('p', { class: 'setting' }, h('span', {}, ME), h('button', { class: 'text', onclick: signOut }, 'Sign out'))),
+      h('p', { class: 'setting' }, h('span', {}, store.get('irl_email')), h('button', { class: 'text', onclick: signOut }, 'Sign out'))),
     foot())
 }
 
@@ -1327,8 +1327,8 @@ function composer(e, { parent = null, onDone, placeholder = 'Say something. Type
     const m = ta.value.slice(0, ta.selectionStart).match(/(?:^|\s)@([^\s@]*)$/)
     if (!m) return menu.replaceChildren()
     const q = m[1].toLowerCase()
-    menu.replaceChildren(...people.filter((p) => p.includes(q) || (NAMES[p] || '').toLowerCase().includes(q)).slice(0, 5)
-      .map((p) => h('button', { type: 'button', role: 'option', onmousedown: (ev) => { ev.preventDefault(); insert(p, m[1]) } }, NAMES[p] || p, NAMES[p] && h('small', {}, ` ${p}`))))
+    menu.replaceChildren(...people.filter((p) => (NAMES[p] || '').toLowerCase().includes(q)).slice(0, 5)
+      .map((p) => h('button', { type: 'button', role: 'option', onmousedown: (ev) => { ev.preventDefault(); insert(p, m[1]) } }, NAMES[p] || p)))
   })
   ta.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && menu.firstChild?.tagName === 'BUTTON') { ev.preventDefault(); menu.firstChild.dispatchEvent(new MouseEvent('mousedown')) } else if (ev.key === 'Escape') menu.replaceChildren() })
   ta.addEventListener('blur', () => setTimeout(() => menu.replaceChildren(), 150))

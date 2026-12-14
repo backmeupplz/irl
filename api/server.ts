@@ -121,7 +121,7 @@ function verifyCode(body: any) {
   db.run('INSERT OR IGNORE INTO users (email) VALUES (?)', [email])
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
   db.run('INSERT INTO sessions (hash, email, created) VALUES (?, ?, ?)', [sha(token), email, Date.now()])
-  return json({ token, email, name: nameOf(email), x: handleOf(email) })
+  return json({ token, email, me: uid(email), name: nameOf(email), x: handleOf(email) })
 }
 
 const signedIn = (req: Request) => {
@@ -129,15 +129,18 @@ const signedIn = (req: Request) => {
   return db.query<{ email: string }, [string, number]>('SELECT email FROM sessions WHERE hash = ? AND created > ?').get(sha(token), Date.now() - 365 * DAY)?.email
 }
 const nameOf = (email: string) => db.query<{ name: string }, [string]>('SELECT name FROM users WHERE email = ?').get(email)?.name ?? ''
-const who = (email: string) => nameOf(email) || email
+// Other people never see an email: responses key people by uid and label them with their name or a masked address.
+export const uid = (email: string) => sign(`user|${email}`).slice(0, 12)
+export const mask = (email: string) => email.replace(/^(.).*@/, '$1…@')
+const who = (email: string) => nameOf(email) || mask(email)
 const handleOf = (email: string) => db.query<{ x: string }, [string]>('SELECT x FROM users WHERE email = ?').get(email)?.x ?? ''
-/** Display names and X handles for every email a response mentions (people without one are left out). */
+/** Labels (name or masked email) and X handles by uid, for every person a response mentions. */
 function names(emails: Iterable<string>) {
   const names: Record<string, string> = {}, handles: Record<string, string> = {}
   for (const e of new Set(emails)) {
-    const n = nameOf(e), x = handleOf(e)
-    if (n) names[e] = n
-    if (x) handles[e] = x
+    const x = handleOf(e)
+    names[uid(e)] = who(e)
+    if (x) handles[uid(e)] = x
   }
   return { names, handles }
 }
@@ -170,9 +173,13 @@ export function pick(e: Ev, options: Opt[], kind: 'time' | 'place') {
 // ponytail: a few queries per event, fine for a friend group; one joined query if this ever lists hundreds
 function full(e: Ev, me: string, withComments: boolean) {
   const options = optionsOf(e), rsvps = rsvpsOf(e)
-  const comments = withComments ? db.query<any, [number]>('SELECT id, email, body, created, parent_id, mentions FROM comments WHERE event_id = ? ORDER BY id').all(e.id).map((c) => ({ ...c, mentions: JSON.parse(c.mentions) })) : undefined
+  const comments = withComments ? db.query<any, [number]>('SELECT id, email, body, created, parent_id, mentions FROM comments WHERE event_id = ? ORDER BY id').all(e.id).map((c) => {
+    const mentions: string[] = JSON.parse(c.mentions) // older bodies spell a nameless mention as @their@email
+    return { ...c, email: uid(c.email), mentions: mentions.map(uid), body: mentions.reduce((b: string, m) => b.replaceAll(`@${m}`, `@${who(m)}`), c.body) }
+  }) : undefined
   return {
-    ...e, days: JSON.parse(e.days), slots: JSON.parse(e.slots), options, rsvps, comments,
+    ...e, email: uid(e.email), days: JSON.parse(e.days), slots: JSON.parse(e.slots), comments,
+    options: options.map((o) => ({ ...o, email: uid(o.email), votes: o.votes.map(uid) })), rsvps: rsvps.map((r) => ({ ...r, email: uid(r.email) })),
     muted: !!db.query('SELECT 1 FROM mutes WHERE event_id = ? AND email = ?').get(e.id, me),
   }
 }
@@ -244,7 +251,7 @@ export function ics(e: Ev, time: string, place: Opt | null, email: string, statu
     ...(place?.lat != null ? [`GEO:${place.lat};${place.lon}`] : []),
     `DESCRIPTION:${icsText(`${e.details}\n\n${eventUrl(e)}`.trim())}`, `URL:${eventUrl(e)}`,
     'ORGANIZER;CN=IRL:mailto:irl@mail.borodutch.com',
-    `ATTENDEE;CN="${who(email).replace(/["\r\n]/g, '')}";ROLE=REQ-PARTICIPANT;PARTSTAT=${status === 'maybe' ? 'TENTATIVE' : 'ACCEPTED'};RSVP=FALSE:mailto:${email}`,
+    `ATTENDEE;CN="${(nameOf(email) || email).replace(/["\r\n]/g, '')}";ROLE=REQ-PARTICIPANT;PARTSTAT=${status === 'maybe' ? 'TENTATIVE' : 'ACCEPTED'};RSVP=FALSE:mailto:${email}`,
     `STATUS:${cancel ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT', 'END:VCALENDAR',
   ]
   return lines.map(fold).join('\r\n') + '\r\n'
@@ -312,8 +319,8 @@ async function route(req: Request): Promise<Response> {
     return json({ email: me, name: nameOf(me), x: handleOf(me) })
   }
   if (m === 'GET' && pathname === '/events') {
-    const events = db.query<Ev, []>('SELECT * FROM events ORDER BY id DESC').all().map((e) => full(e, me, false))
-    return json({ me, name: nameOf(me), events, ...names(events.flatMap((e) => [e.email, ...e.rsvps.map((r) => r.email)])) })
+    const rows = db.query<Ev, []>('SELECT * FROM events ORDER BY id DESC').all()
+    return json({ me: uid(me), email: me, name: nameOf(me), events: rows.map((e) => full(e, me, false)), ...names(rows.flatMap((e) => [e.email, ...people(e)])) })
   }
   if (m === 'POST' && pathname === '/events') {
     const title = text(body.title, 120)
@@ -345,7 +352,8 @@ async function route(req: Request): Promise<Response> {
     if (!e) return fail(404, 'No such meetup')
     if (m === 'GET' && !action) {
       const event = full(e, me, true)
-      return json({ me, name: nameOf(me), event, ...names([...people(e), me]) })
+      const mentioned = db.query<{ mentions: string }, [number]>('SELECT mentions FROM comments WHERE event_id = ?').all(e.id).flatMap((c) => JSON.parse(c.mentions))
+      return json({ me: uid(me), email: me, name: nameOf(me), event, ...names([...people(e), me, ...mentioned]) })
     }
     if (m === 'DELETE' && !action) {
       if (e.email !== me) return fail(403, 'Only the host can delete this')
@@ -398,8 +406,8 @@ async function route(req: Request): Promise<Response> {
       if (!c) return fail(400, 'Write something first')
       const parent = body.parent_id == null ? null : db.query<{ id: number; email: string; parent_id: number | null }, [number, number]>('SELECT id, email, parent_id FROM comments WHERE id = ? AND event_id = ?').get(Number(body.parent_id), e.id)
       if (body.parent_id != null && !parent) return fail(400, 'That comment is gone')
-      const inside = people(e)
-      const mentions = [...new Set([body.mentions ?? []].flat())].filter((x): x is string => typeof x === 'string' && inside.has(x) && x !== me).slice(0, 20)
+      const inside = new Map([...people(e)].map((p) => [uid(p), p])) // mentions come in as uids
+      const mentions = [...new Set([body.mentions ?? []].flat().map((x) => inside.get(x)))].filter((x): x is string => !!x && x !== me).slice(0, 20)
       const threadRoot = parent ? (parent.parent_id ?? parent.id) : null // replies stay one level deep
       db.run('INSERT INTO comments (event_id, email, body, created, parent_id, mentions) VALUES (?, ?, ?, ?, ?, ?)', [e.id, me, c, Date.now(), threadRoot, JSON.stringify(mentions)])
       // email: everyone going or maybe, the host, the people mentioned and whoever was replied to

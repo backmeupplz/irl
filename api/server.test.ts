@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
 process.env.DATA_DIR = mkdtempSync(`${tmpdir()}/irl-`)
-const { handle, db } = await import('./server')
+const { handle, db, uid } = await import('./server')
 
 const sha = (s: string) => new Bun.CryptoHasher('sha256').update(s).digest('hex')
 const call = async (method: string, path: string, body?: unknown, token?: string) => {
@@ -41,7 +41,7 @@ test('events: suggest, vote, rsvp, lock in, comment, host-only delete', async ()
   const { data } = await call('POST', '/events', { title: 'Drinks', city: 'Vancouver, British Columbia', lat: 49.25, lon: -123.12, tz: 'America/Vancouver', times: ['2030-01-10T19:00', 'bad'], places: ['Alibi Room'] }, host)
   await call('POST', `/events/${data.id}/options`, { kind: 'time', value: '2030-01-11T19:00' }, guest)
   let ev = (await call('GET', `/events/${data.id}`, undefined, guest)).data.event
-  expect(ev.options.map((o: any) => [o.value, o.votes])).toEqual([['2030-01-10T19:00', ['host@x.co']], ['2030-01-11T19:00', ['guest@x.co']], ['Alibi Room', ['host@x.co']]])
+  expect(ev.options.map((o: any) => [o.value, o.votes])).toEqual([['2030-01-10T19:00', [uid('host@x.co')]], ['2030-01-11T19:00', [uid('guest@x.co')]], ['Alibi Room', [uid('host@x.co')]]])
   await call('POST', `/options/${ev.options[0].id}/vote`, {}, guest)
   await call('POST', `/events/${data.id}/rsvp`, { status: 'maybe' }, guest)
   await call('POST', `/events/${data.id}/comments`, { body: 'see you there' }, guest)
@@ -67,7 +67,7 @@ test('old events (from before the grid) keep their votes and still work', async 
   const ev = fresh.db.query<any, [number]>('SELECT days, slots FROM events WHERE id = ?').get(id)
   expect([JSON.parse(ev.days), JSON.parse(ev.slots)]).toEqual([['2030-02-01', '2030-02-03'], ['18:00', '19:30']])
   const got = (await call('GET', `/events/${id}`, undefined, host)).data.event
-  expect(got.options.find((o: any) => o.value === '2030-02-01T18:00').votes).toEqual(['old@x.co'])
+  expect(got.options.find((o: any) => o.value === '2030-02-01T18:00').votes).toEqual([uid('old@x.co')])
 })
 
 test('names, slugs, the grid, places on the map, final pick rules', async () => {
@@ -80,7 +80,7 @@ test('names, slugs, the grid, places on the map, final pick rules', async () => 
     days: ['2030-03-02', '2030-03-01', 'nope', '2030-03-01'], slots: ['10:00', '25:00'], places: [{ value: 'Stawamus Chief', lat: 49.68, lon: -123.15 }, 'Trailhead'] }, host)
   expect(data.slug).toMatch(/^[a-z0-9]{6,10}$/)
   let r = await call('GET', `/events/${data.slug}`, undefined, guest)
-  expect([r.data.event.days, r.data.event.slots, r.data.names['h2@x.co'], r.data.handles['h2@x.co']]).toEqual([['2030-03-01', '2030-03-02'], ['10:00'], 'Nikita', 'borodutch'])
+  expect([r.data.event.days, r.data.event.slots, r.data.names[uid('h2@x.co')], r.data.handles[uid('h2@x.co')]]).toEqual([['2030-03-01', '2030-03-02'], ['10:00'], 'Nikita', 'borodutch'])
   const chief = r.data.event.options.find((o: any) => o.value === 'Stawamus Chief')
   expect([chief.lat, chief.lon]).toEqual([49.68, -123.15])
   expect((await call('POST', `/events/${data.id}/axes`, { slot: '18:30' }, guest)).status).toBe(200)
@@ -128,7 +128,7 @@ test('invites, comment emails, replies, mentions, mute', async () => {
   const first = (await call('GET', `/events/${data.id}`, undefined, host)).data.event.comments[0]
   outbox.length = 0
   expect((await call('POST', `/events/${data.id}/mute`, { muted: true }, host)).status).toBe(200)
-  await call('POST', `/events/${data.id}/comments`, { body: '@o3 you coming?', parent_id: first.id, mentions: ['o3@x.co', 'stranger@x.co'] }, guest)
+  await call('POST', `/events/${data.id}/comments`, { body: '@o3@x.co you coming?', parent_id: first.id, mentions: [uid('o3@x.co'), uid('stranger@x.co')] }, guest)
   expect(outbox.map((m) => m.to)).toEqual(['o3@x.co']) // muted host gets nothing, the mention does
   expect(outbox[0].subject).toContain('mentioned you')
   const mute = outbox[0].text.match(/https:\/\/\S+\/mute\?\S+/)![0].replace(/^https:\/\/[^/]+/, '')
@@ -139,13 +139,25 @@ test('invites, comment emails, replies, mentions, mute', async () => {
   res = await handle(new Request(`http://x${mute.replace(/t=[^&]+/, 't=forged')}`, { method: 'POST' }))
   expect(res.status).toBe(400)
   const reply = (await call('GET', `/events/${data.id}`, undefined, other)).data.event
-  expect([reply.muted, reply.comments[1].parent_id, reply.comments[1].mentions]).toEqual([true, first.id, ['o3@x.co']])
+  expect([reply.muted, reply.comments[1].parent_id, reply.comments[1].mentions, reply.comments[1].body]).toEqual([true, first.id, [uid('o3@x.co')], '@o…@x.co you coming?'])
 
   outbox.length = 0
   await call('POST', `/events/${data.id}/mute`, { muted: false }, host)
   await call('DELETE', `/events/${data.id}`, undefined, host) // gone: off everyone's calendar
   expect(outbox.map((m) => m.to).sort()).toEqual(['g3@x.co', 'h3@x.co'])
   expect(outbox.every((m) => m.ics?.includes('STATUS:CANCELLED'))).toBe(true)
+})
+
+test('nobody sees anyone else’s email', async () => {
+  const { outbox } = await import('./server')
+  const host = await signIn('secret.host@x.co'), guest = await signIn('peek@x.co')
+  const { data } = await call('POST', '/events', { title: 'Brunch', city: 'Montreal', lat: 45.5, lon: -73.57, tz: 'America/Toronto', times: ['2030-06-01T11:00'] }, host)
+  await call('POST', `/events/${data.id}/rsvp`, { status: 'yes' }, guest)
+  outbox.length = 0
+  await call('POST', `/events/${data.id}/comments`, { body: 'hi' }, host)
+  const seen = JSON.stringify([(await call('GET', '/events', undefined, guest)).data, (await call('GET', `/events/${data.id}`, undefined, guest)).data, outbox.map((m) => m.subject + m.text)])
+  expect(seen).not.toContain('secret.host@x.co')
+  expect(seen).toContain('s…@x.co')
 })
 
 test('public share page and card show no emails', async () => {
