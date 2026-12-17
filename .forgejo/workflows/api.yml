@@ -8,7 +8,8 @@ on:
     paths: ['api/**', '.forgejo/workflows/api.yml']
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pushes to main and PRs by backmeupplz or radiant on linux-fast (ci-fleet: the home PC first), other PRs on Hetzner
+    runs-on: ${{ (github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)) && 'linux-fast' || 'ubuntu-latest' }}
     timeout-minutes: 5
     defaults:
       run:
